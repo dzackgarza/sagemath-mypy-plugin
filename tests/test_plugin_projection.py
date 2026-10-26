@@ -707,6 +707,44 @@ def test_package_discovery_projects_a_category_over_a_base_ring(
     )
 
 
+def test_a_parameter_dependent_order_keeps_the_sampled_projection(
+    tmp_path: Path,
+) -> None:
+    """One named class, two parameters, the same providers in two orders.
+
+    `TwoSidedPointedModules(QQ)` puts the left structure first and
+    `TwoSidedPointedModules(ZZ)` the right one; discovery builds both. A static
+    type has one MRO, so the provider keeps the order of the category's own
+    sample, `an_instance()` over QQ.
+    """
+    config_path = tmp_path / "mypy.ini"
+    config_path.write_text(
+        "\n".join(
+            (
+                "[mypy]",
+                "plugins = sage_mypy_category_plugin.plugin",
+                "",
+                f"[{CONFIG_SECTION}]",
+                "packages = tests.fixtures.parametrized_consumer",
+                "roles = parent",
+                f"cache_dir = {tmp_path / 'cache'}",
+                "",
+            )
+        )
+    )
+    options = Options()
+    options.config_file = str(config_path)
+
+    plugin = SageCategoryProjectionPlugin(options)
+
+    module = "tests.fixtures.parametrized_consumer"
+    provider = f"{module}.TwoSidedPointedModules.ParentMethods"
+    provider_mro = plugin._projection_by_provider[provider].provider_mro
+    assert provider_mro.index(f"{module}.LeftPointedModules.ParentMethods") < (
+        provider_mro.index(f"{module}.RightPointedModules.ParentMethods")
+    )
+
+
 def test_plugin_generates_manifest_from_packages_config(tmp_path: Path) -> None:
     """Package config auto-generates the production projection manifest."""
     cache_dir = tmp_path / "sage-category-cache"
