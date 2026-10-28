@@ -15,6 +15,7 @@ from sage.categories.monoids import Monoids  # type: ignore[import-untyped]
 from sage.categories.algebra_functor import AlgebrasCategory  # type: ignore[import-untyped]
 from sage.categories.category_singleton import Category_singleton  # type: ignore[import-untyped]
 from sage.categories.category_with_axiom import CategoryWithAxiom_over_base_ring  # type: ignore[import-untyped]
+from sage.rings.integer_ring import ZZ  # type: ignore[import-untyped]
 
 
 class LocalCategoryOverBaseRing(Category_over_base_ring):
@@ -47,3 +48,42 @@ class PointedMonoids(Category_singleton):
 
     class Algebras(AlgebrasCategory):
         """Algebras of pointed monoids over a base ring: a construction category."""
+
+
+class LeftPointedModules(LocalCategoryOverBaseRing):
+    def super_categories(self) -> list[Category]:
+        return [PointedModules(self.base_ring())]
+
+
+class RightPointedModules(LocalCategoryOverBaseRing):
+    def super_categories(self) -> list[Category]:
+        return [PointedModules(self.base_ring())]
+
+
+class TwoSidedPointedModules(LocalCategoryOverBaseRing):
+    """Over a field the left structure comes first, otherwise the right one.
+
+    So `TwoSidedPointedModules(QQ).parent_class` and
+    `TwoSidedPointedModules(ZZ).parent_class` share a name and differ in the
+    order of the same providers.
+    """
+
+    def super_categories(self) -> list[Category]:
+        ring = self.base_ring()
+        left, right = LeftPointedModules(ring), RightPointedModules(ring)
+        return [left, right] if ring.is_field() else [right, left]
+
+    class ParentMethods:
+        def sides(self) -> int:
+            return 2
+
+
+class IntegralTwoSidedPointedModules(LocalCategoryOverBaseRing):
+    """Sampled over the integers, so discovery also builds the integral order."""
+
+    @classmethod
+    def an_instance(cls) -> IntegralTwoSidedPointedModules:
+        return cls(ZZ)
+
+    def super_categories(self) -> list[Category]:
+        return [TwoSidedPointedModules(self.base_ring())]
