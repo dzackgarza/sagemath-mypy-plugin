@@ -1,5 +1,10 @@
 # AGENTS.md — sage-mypy-category-plugin
 
+Use the [shared math container](https://github.com/dzackgarza/ai-review-ci/blob/main/SAGE-CONTAINER.md#use-the-image)
+(`ghcr.io/dzackgarza/sage:develop`) for Lean/elan, Sage with mypy, GAP,
+Julia/Oscar, Macaulay2, and Singular. The guide covers image pull/run commands,
+CI use, and the host launchers.
+
 ## Purpose
 
 Sage's category system dynamically injects methods into classes at runtime.
