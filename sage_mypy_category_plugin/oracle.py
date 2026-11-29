@@ -10,17 +10,17 @@ from types import FunctionType
 from typing import Literal, Protocol, Self as TypingSelf, cast, runtime_checkable
 
 try:
-    from typing_extensions import Self as _TypingExtSelf  # type: ignore[import-untyped]
-except ImportError:
-    _TypingExtSelf = None  # type: ignore[assignment,misc]
+    _typing_ext_self: object = getattr(import_module("typing_extensions"), "Self")
+except (ImportError, AttributeError):
+    _typing_ext_self = None
 
 _SELF_ANNOTATION_OBJECTS: frozenset[object] = frozenset(
-    obj for obj in (TypingSelf, _TypingExtSelf) if obj is not None
+    obj for obj in (TypingSelf, _typing_ext_self) if obj is not None
 )
 
 from pydantic import BaseModel, ConfigDict
 
-import sage.all  # type: ignore[import-untyped] # noqa: F401
+import_module("sage.all")
 
 from sage_mypy_category_plugin.imports import (
     import_fullname,
@@ -126,6 +126,9 @@ _UNSUPPORTED_PROVIDER_TRACES_BY_PROVIDER: dict[
     UnsupportedProviderTrace,
 ] = {}
 _RUNTIME_CLASS_BY_PROVIDER_ROLE: dict[tuple[ProviderRole, str], type[object]] = {}
+_SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE: dict[
+    tuple[ProviderRole, str], type[object]
+] = {}
 _PROVIDER_CLASS_BY_FULLNAME: dict[str, type[object]] = {}
 _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE: dict[ProviderRole, dict[type[object], str]] = {
     role: {}
@@ -142,44 +145,102 @@ def provider_projections_for_categories(
     *,
     roles: Iterable[ProviderRole],
 ) -> dict[str, ProviderProjection]:
+    """Establish explicit root samples before replaying descendant runtime traces.
+
+    Different parameters can produce different named-class MROs. An unambiguous
+    explicit sample authorizes a static provider MRO; incompatible explicit
+    samples do not. Projection failures are handled in the traced pass.
+    """
+    selected_roles = tuple(roles)
     _NAMED_CLASS_TRACES_BY_PROVIDER.clear()
     _UNSUPPORTED_PROVIDER_TRACES_BY_PROVIDER.clear()
     _RUNTIME_CLASS_BY_PROVIDER_ROLE.clear()
+    _SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE.clear()
     _PROVIDER_CLASS_BY_FULLNAME.clear()
-    for role in roles:
+    for role in selected_roles:
         _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE[role].clear()
         _UNPROJECTED_RUNTIME_CLASSES_BY_ROLE[role].clear()
 
-    with _trace_make_named_class(roles=roles):
-        projections: dict[str, ProviderProjection] = {}
+    categories: list[tuple[str, SageCategory]] = []
+    conflicting_samples: set[tuple[ProviderRole, str]] = set()
+    captured_traces: list[tuple[ProviderRole, str, type[object], NamedClassTrace]] = []
+    with _trace_make_named_class(roles=selected_roles, captured_traces=captured_traces):
         for category_fullname in category_fullnames:
             try:
                 category = _import_category(category_fullname)
             except (AttributeError, TypeError, ValueError, AssertionError) as exc:
                 _logger.debug(
                     "Skipping %r — import failed: %s",
-                    category_fullname,
-                    exc,
-                    exc_info=True,
+                    category_fullname, exc, exc_info=True,
                 )
                 continue
-            for role in roles:
+            categories.append((category_fullname, category))
+            for role in selected_roles:
+                try:
+                    role_projection = ROLE_PROJECTIONS[role]
+                    projected = _projected_category(category, role_projection)
+                    provider = _provider_fullname_or_none(projected, role_projection)
+                    if provider is None:
+                        continue
+                    runtime_class = _runtime_named_class(projected, role_projection)
+                except (AttributeError, TypeError, ValueError, AssertionError):
+                    continue
+                key = (role, provider)
+                existing = _SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE.get(key)
+                if existing is not None and not _runtime_class_shapes_agree(
+                    existing, runtime_class
+                ):
+                    conflicting_samples.add(key)
+                _SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE[key] = runtime_class
+    for key in conflicting_samples:
+        _SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE.pop(key)
+
+    for role, provider, runtime_class, trace in captured_traces:
+        _record_named_class_trace(
+            role=role, provider=provider, runtime_class=runtime_class, trace=trace
+        )
+
+    with _trace_make_named_class(roles=selected_roles):
+        projections: dict[str, ProviderProjection] = {}
+        for category_fullname, category in categories:
+            for role in selected_roles:
                 try:
                     projection = _provider_projection(category, role)
                 except (AttributeError, TypeError, ValueError, AssertionError) as exc:
                     _logger.debug(
                         "Skipping %r role=%r: %s",
-                        category_fullname,
-                        role,
-                        exc,
-                        exc_info=True,
+                        category_fullname, role, exc, exc_info=True,
                     )
                     continue
                 if projection is not None:
                     _record_provider_projection(projections, projection)
         projections = _supported_provider_projections(projections)
         _record_discovered_runtime_provider_projections(projections)
-        return projections
+        return _supported_provider_projections(projections)
+
+
+def _runtime_class_shapes_agree(left: type[object], right: type[object]) -> bool:
+    return (
+        _class_fullname(left) == _class_fullname(right)
+        and tuple(map(_class_fullname, left.__bases__))
+        == tuple(map(_class_fullname, right.__bases__))
+        and tuple(map(_class_fullname, left.__mro__))
+        == tuple(map(_class_fullname, right.__mro__))
+    )
+
+
+def _sample_for_runtime_variant(
+    role: ProviderRole, provider: str, runtime_class: type[object]
+) -> type[object] | None:
+    """Only reconcile variants of the same named class, not distinct owners."""
+    key = (role, provider)
+    sample = _SAMPLED_RUNTIME_CLASS_BY_PROVIDER_ROLE.get(key)
+    if sample is None or _class_fullname(sample) != _class_fullname(runtime_class):
+        return None
+    existing = _RUNTIME_CLASS_BY_PROVIDER_ROLE.get(key)
+    if existing is not None and _class_fullname(existing) != _class_fullname(sample):
+        return None
+    return sample
 
 
 def _record_discovered_runtime_provider_projections(
@@ -369,6 +430,9 @@ def concrete_parent_records_for_factories(
 def concrete_parent_records_and_provider_projections_for_factories(
     factory_fullnames: Iterable[str],
 ) -> tuple[dict[str, ConcreteParentRecord], dict[str, ProviderProjection]]:
+    factory_fullnames = tuple(factory_fullnames)
+    if not factory_fullnames:
+        return {}, {}
     for role in _CONCRETE_PARENT_ROLES:
         _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE[role].clear()
         _UNPROJECTED_RUNTIME_CLASSES_BY_ROLE[role].clear()
@@ -808,10 +872,15 @@ def _ensure_runtime_class_projection(
     if provider is None:
         _UNPROJECTED_RUNTIME_CLASSES_BY_ROLE[role].add(runtime_class)
         return
+    sample = _sample_for_runtime_variant(role, provider, runtime_class)
+    if sample is not None and not _is_unsupported_provider(role, provider):
+        _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE[role][runtime_class] = provider
+        _RUNTIME_CLASS_BY_PROVIDER_ROLE[(role, provider)] = sample
+        return
     existing_runtime_class = _RUNTIME_CLASS_BY_PROVIDER_ROLE.get((role, provider))
     if (
         existing_runtime_class is not None
-        and _class_fullname(existing_runtime_class) != _class_fullname(runtime_class)
+        and not _runtime_class_shapes_agree(existing_runtime_class, runtime_class)
     ):
         _record_unsupported_provider_runtime_classes(
             role=role,
@@ -1006,6 +1075,12 @@ def _record_named_class_trace(
         _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE[role][runtime_class] = provider
         return
 
+    sample = _sample_for_runtime_variant(role, provider, runtime_class)
+    if sample is not None and not _runtime_class_shapes_agree(sample, runtime_class):
+        _RUNTIME_CLASS_TO_PROVIDER_BY_ROLE[role][runtime_class] = provider
+        _RUNTIME_CLASS_BY_PROVIDER_ROLE[(role, provider)] = sample
+        return
+
     existing_trace = _NAMED_CLASS_TRACES_BY_PROVIDER.get((role, provider))
     if existing_trace is not None and not _named_class_traces_agree(
         existing_trace,
@@ -1051,9 +1126,9 @@ def _record_unsupported_provider_trace(
     _record_unsupported_provider_runtime_mros(
         role=role,
         provider=provider,
-        runtime_mro_by_class={
-            trace.runtime_class: trace.runtime_mro for trace in traces
-        },
+        runtime_class_mros=(
+            (trace.runtime_class, trace.runtime_mro) for trace in traces
+        ),
     )
 
 
@@ -1066,12 +1141,13 @@ def _record_unsupported_provider_runtime_classes(
     _record_unsupported_provider_runtime_mros(
         role=role,
         provider=provider,
-        runtime_mro_by_class={
-            _class_fullname(runtime_class): tuple(
-                _class_fullname(mro_class) for mro_class in runtime_class.__mro__
+        runtime_class_mros=(
+            (
+                _class_fullname(runtime_class),
+                tuple(_class_fullname(mro_class) for mro_class in runtime_class.__mro__),
             )
             for runtime_class in runtime_classes
-        },
+        ),
     )
 
 
@@ -1079,26 +1155,23 @@ def _record_unsupported_provider_runtime_mros(
     *,
     role: ProviderRole,
     provider: str,
-    runtime_mro_by_class: dict[str, tuple[str, ...]],
+    runtime_class_mros: Iterable[tuple[str, tuple[str, ...]]],
 ) -> None:
+    """Retain distinct class-name/MRO observations, including same-named variants."""
     existing_trace = _UNSUPPORTED_PROVIDER_TRACES_BY_PROVIDER.get((role, provider))
-    merged_runtime_mro_by_class: dict[str, tuple[str, ...]] = {}
-    if existing_trace is not None:
-        merged_runtime_mro_by_class.update(
-            zip(
-                existing_trace.runtime_classes,
-                existing_trace.runtime_mros,
-                strict=True,
-            )
-        )
-    merged_runtime_mro_by_class.update(runtime_mro_by_class)
+    prior = (
+        zip(existing_trace.runtime_classes, existing_trace.runtime_mros, strict=True)
+        if existing_trace is not None
+        else ()
+    )
+    merged_runtime_class_mros = tuple(dict.fromkeys((*prior, *runtime_class_mros)))
     _UNSUPPORTED_PROVIDER_TRACES_BY_PROVIDER[(role, provider)] = (
         UnsupportedProviderTrace(
             provider=provider,
             role=role,
             reason="ambiguous_runtime_mro",
-            runtime_classes=tuple(merged_runtime_mro_by_class),
-            runtime_mros=tuple(merged_runtime_mro_by_class.values()),
+            runtime_classes=tuple(name for name, _ in merged_runtime_class_mros),
+            runtime_mros=tuple(mro for _, mro in merged_runtime_class_mros),
         )
     )
 
@@ -1152,8 +1225,9 @@ def _class_fullname(cls: type[object]) -> str:
 def _trace_make_named_class(
     *,
     roles: Iterable[ProviderRole],
+    captured_traces: list[tuple[ProviderRole, str, type[object], NamedClassTrace]] | None = None,
 ) -> Iterator[None]:
-    from sage.categories.category import Category  # type: ignore[import-untyped]
+    from sage.categories.category import Category
 
     role_projections = tuple((role, ROLE_PROJECTIONS[role]) for role in roles)
     original_make_named_class = Category._make_named_class
@@ -1200,19 +1274,22 @@ def _trace_make_named_class(
                 runtime_attr=name,
                 provider_attr=method_provider,
             )
-            _record_named_class_trace(
-                role=role,
-                provider=provider,
-                runtime_class=runtime_class,
-                trace=trace,
-            )
+            if captured_traces is not None:
+                captured_traces.append((role, provider, runtime_class, trace))
+            else:
+                _record_named_class_trace(
+                    role=role,
+                    provider=provider,
+                    runtime_class=runtime_class,
+                    trace=trace,
+                )
         return runtime_class
 
-    Category._make_named_class = traced_make_named_class  # type: ignore[assignment]
+    setattr(Category, "_make_named_class", traced_make_named_class)
     try:
         yield
     finally:
-        Category._make_named_class = original_make_named_class  # type: ignore[assignment]
+        setattr(Category, "_make_named_class", original_make_named_class)
 
 
 __all__ = [

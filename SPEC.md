@@ -27,6 +27,18 @@ The MRO of each named class is determined by Python's C3 linearisation of the
 source inner classes in category MRO order. This MRO is not written anywhere in
 the source — it is constructed dynamically each time a category is first imported.
 
+In package discovery, the explicit category class's `an_instance()` is the
+sample of that class used to compute its static provider projection. Descendant
+categories may instantiate the same named class at other parameters, where
+the actual runtime MRO can differ. Those runtime classes still map to the
+source provider, but they do not replace the explicitly selected sample.
+This rule applies only to variants with the same generated class name and a
+consistent explicitly selected sample. If two explicit samples disagree, or
+the provider is shared by distinct named classes with incompatible MROs, record
+the ambiguity rather than choosing one. The recorded projection is the exact
+MRO of the selected runtime sample; it is not a claim that every parameter
+has that same MRO.
+
 Mypy cannot see this MRO. Without the plugin, every `@override` annotation on a
 provider method fails with "no base method was found", every `@final` violation
 is invisible, and every abstract-method obligation is undetected.
@@ -256,3 +268,7 @@ between the rewritten TypeInfo graph and a second hook is not captured by this p
 Introducing such hooks requires a fresh correctness argument that explains the joint
 behaviour. CONTRACT.md §BP7 enforces this by requiring explicit justification in the
 Suppression Registry for any hook outside the allowed three.
+
+The provider MRO can also retain explicitly declared external runtime classes
+that a consumer places in its runtime MRO, such as `Element`; those classes
+are included in manifest reference validation.

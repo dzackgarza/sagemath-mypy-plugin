@@ -1,5 +1,9 @@
 """A native alias whose target role is inherited, as in projected stubs."""
 
+from typing import TypeAlias
+
+from typing_extensions import TypeVar
+
 from .roles import AliasCategory
 
 
@@ -7,4 +11,5 @@ class InheritedCategory(AliasCategory):
     pass
 
 
-type NativeRole[T = int] = InheritedCategory.ParentMethods[T]
+T = TypeVar("T", default=int)
+NativeRole: TypeAlias = InheritedCategory.ParentMethods[T]

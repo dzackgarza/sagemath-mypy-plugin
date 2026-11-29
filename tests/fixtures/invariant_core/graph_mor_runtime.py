@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from sage.categories.morphism import Morphism  # type: ignore[import-untyped]
+from sage.categories.category import Category
+from sage.categories.morphism import Morphism
 
 from tests.fixtures.invariant_core.local_wrapper import LocalCategoryBase
 
 
 class LinearArrowMethods:
-    def domain(self) -> int:
+    def linear_witness(self) -> int:
         return 1
 
 
@@ -50,7 +51,7 @@ class IsometryMor:
 
 
 class GraphMorCategory(LocalCategoryBase):
-    def super_categories(self) -> list[LocalCategoryBase]:
+    def super_categories(self) -> list[Category]:
         return []
 
     def an_object(self) -> object:

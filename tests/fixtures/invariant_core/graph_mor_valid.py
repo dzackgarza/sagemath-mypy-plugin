@@ -4,12 +4,12 @@ from tests.fixtures.invariant_core.graph_mor_runtime import (
 )
 
 
-def embedding_domain(arrow: EmbeddingArrowMethods) -> int:
-    return arrow.domain()
+def embedding_linear_witness(arrow: EmbeddingArrowMethods) -> int:
+    return arrow.linear_witness()
 
 
-def isometry_domain(arrow: IsometryArrowMethods) -> int:
-    return arrow.domain()
+def isometry_linear_witness(arrow: IsometryArrowMethods) -> int:
+    return arrow.linear_witness()
 
 
 def isometry_injective_witness(arrow: IsometryArrowMethods) -> int:

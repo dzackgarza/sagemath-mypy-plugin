@@ -19,8 +19,11 @@ def test_runtime_alias_resolves_inherited_projected_role(tmp_path: Path, cycle: 
     )
     (package / "roles.pyi").write_text(
         base_import +
+        "from typing import Generic\n"
+        "from typing_extensions import TypeVar\n"
+        "T = TypeVar('T', default=int)\n"
         "class StaticRoles:\n"
-        "    class ParentMethods[T = int]:\n"
+        "    class ParentMethods(Generic[T]):\n"
         "        def echo(self, value: T) -> T: ...\n"
         "class AliasCategory(StaticRoles, LocalCategoryBase): ...\n"
     )

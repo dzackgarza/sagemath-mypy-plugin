@@ -33,10 +33,18 @@ def test_graph_generated_mor_provider_behavior_matrix(tmp_path: Path) -> None:
     with_plugin = _run_mypy((VALID, INVALID), tmp_path, config=config, plugin=True)
     without_plugin = _run_mypy((VALID, INVALID), tmp_path, config=config, plugin=False)
 
+    valid_without = _errors_for(without_plugin, VALID)
+    invalid_with = _errors_for(with_plugin, INVALID)
+    invalid_without = _errors_for(without_plugin, INVALID)
     assert not _errors_for(with_plugin, VALID)
-    assert any("[attr-defined]" in error for error in _errors_for(without_plugin, VALID))
-    assert any("[attr-defined]" in error for error in _errors_for(with_plugin, INVALID))
-    assert any("[attr-defined]" in error for error in _errors_for(without_plugin, INVALID))
+    assert len(valid_without) == 3
+    assert all("[attr-defined]" in error for error in valid_without)
+    assert sum('"linear_witness"' in error for error in valid_without) == 2
+    assert sum('"injective_witness"' in error for error in valid_without) == 1
+    assert len(invalid_with) == len(invalid_without) == 1
+    assert all("not_a_runtime_provider_method" in error and "[attr-defined]" in error for error in (*invalid_with, *invalid_without))
+    assert tuple(with_plugin.errors) == invalid_with
+    assert sorted(without_plugin.errors) == sorted((*valid_without, *invalid_without))
 
 
 def _run_mypy(

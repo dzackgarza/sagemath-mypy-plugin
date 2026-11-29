@@ -31,7 +31,7 @@ from sage_mypy_category_plugin.projection import (
     validate_module_name,
 )
 
-CURRENT_PLUGIN_SCHEMA_VERSION: Literal["2"] = "2"
+CURRENT_PLUGIN_SCHEMA_VERSION: Literal["3"] = "3"
 SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
 GIT_REVISION_PATTERN = re.compile(r"[0-9a-f]{40}")
 INTRINSIC_MODULES = frozenset(("builtins",))
@@ -127,15 +127,11 @@ class UnsupportedProviderRecord(BaseModel):
                 "unsupported provider runtime class and MRO counts must agree",
                 {"provider": self.provider, "field": "runtime_mros"},
             )
-        duplicate_runtime_classes = tuple(
-            runtime_class
-            for runtime_class in dict.fromkeys(self.runtime_classes)
-            if self.runtime_classes.count(runtime_class) > 1
-        )
-        if duplicate_runtime_classes:
+        observations = tuple(zip(self.runtime_classes, self.runtime_mros, strict=True))
+        if len(set(observations)) != len(observations):
             raise PydanticCustomError(
                 "unsupported_provider_graph_mismatch",
-                "duplicate unsupported provider runtime classes",
+                "duplicate unsupported provider runtime class and MRO observations",
                 {"provider": self.provider, "field": "runtime_classes"},
             )
         for runtime_class, runtime_mro in zip(
@@ -159,7 +155,7 @@ class ProjectionManifest(BaseModel):
     schema_version: Literal[1]
     generated_by: StrictStr
     projection_oracle: Literal["sage_runtime", "declared_compiler", "hybrid"] = "sage_runtime"
-    plugin_schema_version: Literal["2"] = CURRENT_PLUGIN_SCHEMA_VERSION
+    plugin_schema_version: Literal["3"] = CURRENT_PLUGIN_SCHEMA_VERSION
     sage_version: StrictStr
     sage_git_revision: StrictStr | None = None
     mypy_min_version: StrictStr = "0.0.0"
@@ -476,8 +472,6 @@ class ProjectionManifest(BaseModel):
             )
 
         declared_providers = frozenset(providers)
-        # A provider MRO also keeps the declared external runtime classes a
-        # consumer's containers put into the runtime MRO, such as `Element`.
         declared_reference_providers = (
             declared_providers
             | frozenset(record.provider for record in self.unsupported_providers)
