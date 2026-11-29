@@ -20,6 +20,8 @@ from sage_mypy_category_plugin.manifest import (
 )
 from sage_mypy_category_plugin.projection import ConcreteParentRecord
 from sage_mypy_category_plugin.projection import ExternalRuntimeClassRecord
+from sage_mypy_category_plugin.projection import ExternalRuntimeClassStaticSignatureSource
+from sage_mypy_category_plugin.projection import ProviderRole
 from sage_mypy_category_plugin.projection import ProviderMethodRecord
 from sage_mypy_category_plugin.projection import ProviderProjection
 from sage_mypy_category_plugin.projection import roles_share_projection
@@ -375,7 +377,7 @@ def test_manifest_round_trips_projection_records(tmp_path: Path) -> None:
     ("mutation", "expected_field"),
     (
         ({"schema_version": 2}, "schema_version"),
-        ({"plugin_schema_version": "2"}, "plugin_schema_version"),
+        ({"plugin_schema_version": "1"}, "plugin_schema_version"),
         (
             {
                 "mypy_min_version": str(Version(MYPY_VERSION).release[0] + 1),
@@ -795,7 +797,19 @@ def test_manifest_rejects_supported_and_unsupported_provider_overlap() -> None:
                     "SharedProviderTopCategory.parent_class",
                     "tests.fixtures.invariant_core.diamond_runtime."
                     "SharedProviderTopCategory.parent_class",
-                )
+                ),
+                "runtime_mros": (
+                    (
+                        "tests.fixtures.invariant_core.diamond_runtime."
+                        "SharedProviderTopCategory.parent_class",
+                        "builtins.object",
+                    ),
+                    (
+                        "tests.fixtures.invariant_core.diamond_runtime."
+                        "SharedProviderTopCategory.parent_class",
+                        "builtins.object",
+                    ),
+                ),
             },
             "runtime_classes",
         ),
@@ -1111,9 +1125,6 @@ def test_manifest_rejects_malformed_concrete_parent_fullnames(
             },
             "element_runtime_class",
         ),
-        # element_runtime_mro present but element_runtime_class absent — the
-        # element_provider_mro must also be cleared to isolate this branch from
-        # the "element_provider_mro requires element_runtime_class" check above.
         (
             {
                 "element_runtime_class": None,
@@ -1127,9 +1138,7 @@ def test_manifest_rejects_malformed_concrete_parent_fullnames(
             },
             "element_runtime_class",
         ),
-        # element_runtime_class present but element_runtime_mro absent.
         ({"element_runtime_mro": ()}, "element_runtime_mro"),
-        # element_runtime_mro present but does not start with element_runtime_class.
         (
             {
                 "element_runtime_mro": (
@@ -1336,12 +1345,13 @@ def test_external_runtime_class_record_rejects_python_source_without_source_modu
     metadata is incomplete.  stub and python_source are treated identically
     for this requirement: both must name their source_module.
     """
-    for signature_source in ("python_source", "stub"):
+    signature_sources: tuple[ExternalRuntimeClassStaticSignatureSource, ...] = ("python_source", "stub")
+    for signature_source in signature_sources:
         with pytest.raises(ValidationError) as raised:
             ExternalRuntimeClassRecord(
                 runtime_class="sage.categories.sets_cat.Sets.parent_class",
                 module="sage.categories.sets_cat",
-                static_signature_source=signature_source,  # type: ignore[arg-type]
+                static_signature_source=signature_source,
                 source_module=None,
             )
 
@@ -1361,19 +1371,17 @@ def test_roles_share_projection_encodes_role_alias_semantics() -> None:
     both normal and homset variants.  Non-alias pairs must NOT share projection or
     deduplication would incorrectly merge distinct roles.
     """
-    # Every role shares projection with itself (reflexivity)
-    for role in ("parent", "element", "subcategory", "morphism", "homset_parent", "homset_element"):
-        assert roles_share_projection(role, role), (  # type: ignore[arg-type]
+    roles: tuple[ProviderRole, ...] = ("parent", "element", "subcategory", "morphism", "homset_parent", "homset_element")
+    for role in roles:
+        assert roles_share_projection(role, role), (
             f"{role!r} must share projection with itself"
         )
 
-    # The two approved alias pairs: Sage creates one named class for both
     assert roles_share_projection("parent", "homset_parent")
     assert roles_share_projection("homset_parent", "parent")
     assert roles_share_projection("element", "homset_element")
     assert roles_share_projection("homset_element", "element")
 
-    # Unrelated pairs must NOT share projection — different runtime named classes
     assert not roles_share_projection("parent", "element")
     assert not roles_share_projection("parent", "subcategory")
     assert not roles_share_projection("parent", "morphism")
@@ -1397,8 +1405,6 @@ def test_manifest_rejects_inverted_mypy_version_interval() -> None:
     would either pass silently or raise for the wrong reason.
     """
     payload = _manifest_payload()
-    # 2.0.0 > 1.0.0, so the interval [2.0.0, 1.0.0] is incoherent regardless
-    # of where the current mypy version falls.
     payload["mypy_min_version"] = "2.0.0"
     payload["mypy_max_version"] = "1.0.0"
 
@@ -1475,7 +1481,6 @@ def test_manifest_rejects_external_runtime_class_with_undeclared_source_module()
     missing source module could silently supply wrong type information.
     """
     payload = _manifest_payload()
-    # sage.categories.sets_cat is NOT in the manifest's source_modules list.
     payload["external_runtime_classes"] = [
         {
             "runtime_class": "sage.categories.sets_cat.Sets.parent_class",
@@ -1525,10 +1530,10 @@ def test_provider_method_record_rejects_non_identifier_method_name() -> None:
     at manifest construction time rather than at stub-write time.
     """
     invalid_names = (
-        "not.a.method",   # dotted — passes as a fullname but not an identifier
-        "123start",       # starts with a digit
-        "has space",      # contains a space
-        "",               # empty string
+        "not.a.method",
+        "123start",
+        "has space",
+        "",
     )
     for name in invalid_names:
         with pytest.raises(ValidationError) as raised:

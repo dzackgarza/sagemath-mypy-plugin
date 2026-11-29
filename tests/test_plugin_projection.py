@@ -13,6 +13,7 @@ from mypy.errors import CompileError
 from mypy.modulefinder import BuildSource
 from mypy.nodes import TypeInfo
 from mypy.options import Options
+from mypy.plugin import ReportConfigContext
 
 from sage_mypy_category_plugin.manifest import (
     ProjectionManifest,
@@ -259,7 +260,7 @@ def test_plugin_reports_semantic_manifest_config_data(tmp_path: Path) -> None:
     options.config_file = str(config_path)
     plugin = SageCategoryProjectionPlugin(options)
     config_data = plugin.report_config_data(
-        ctx=None,  # type: ignore[arg-type]
+        ctx=ReportConfigContext(id=FIXTURE_MODULE, path=str(FIXTURE_PATH), is_check=False),
     )
     manifest = load_manifest(cache_dir / "projection-manifest.json")
 
@@ -289,7 +290,6 @@ def test_stale_reason_detects_missing_file(tmp_path: Path) -> None:
     logic.
     """
     missing_path = tmp_path / "gone.py"
-    # Never created — simulates a deleted source file.
     record = SourceModuleRecord(
         module="some.source.module",
         path=str(missing_path),
@@ -315,7 +315,7 @@ def test_stale_reason_detects_mtime_mismatch(tmp_path: Path) -> None:
     source_path = tmp_path / "source.py"
     source_path.write_text("x = 1\n")
     real_mtime_ns = source_path.stat().st_mtime_ns
-    stale_mtime_ns = real_mtime_ns - 1  # one nanosecond behind
+    stale_mtime_ns = real_mtime_ns - 1
     record = SourceModuleRecord(
         module="some.source.module",
         path=str(source_path),
@@ -360,7 +360,6 @@ def test_normalize_role_name_maps_all_documented_variants_to_canonical_literals(
     entry in the role_map would silently pass through and then fail in _parse_roles
     with an opaque "Invalid role" error instead of the correct canonical form.
     """
-    # Canonical forms map to themselves
     assert _normalize_role_name("parent") == "parent"
     assert _normalize_role_name("element") == "element"
     assert _normalize_role_name("subcategory") == "subcategory"
@@ -368,21 +367,17 @@ def test_normalize_role_name_maps_all_documented_variants_to_canonical_literals(
     assert _normalize_role_name("homset_parent") == "homset_parent"
     assert _normalize_role_name("homset_element") == "homset_element"
 
-    # Space-separated variants: common in hand-written INI files
     assert _normalize_role_name("homset parent") == "homset_parent"
     assert _normalize_role_name("homset element") == "homset_element"
 
-    # No-separator camelCase-like variants
     assert _normalize_role_name("homsetparent") == "homset_parent"
     assert _normalize_role_name("homsetelement") == "homset_element"
 
-    # Case insensitive (lowercasing happens before map lookup)
     assert _normalize_role_name("Parent") == "parent"
     assert _normalize_role_name("PARENT") == "parent"
     assert _normalize_role_name("HomsetParent") == "homset_parent"
     assert _normalize_role_name("Homset Parent") == "homset_parent"
 
-    # Unknown names pass through unchanged so _parse_roles can produce a clear error
     assert _normalize_role_name("badrolename") == "badrolename"
     assert _normalize_role_name("") == ""
 
@@ -439,7 +434,6 @@ def test_plugin_config_parser_strips_inline_comments(tmp_path: Path) -> None:
                 "",
                 f"[{CONFIG_SECTION}]",
                 "packages =",
-                # Inline comment after the package name — must be stripped.
                 "    tests.fixtures.invariant_core.diamond_runtime  # diamond fixture",
                 "roles =",
                 "    parent  # the parent provider role",
@@ -451,15 +445,11 @@ def test_plugin_config_parser_strips_inline_comments(tmp_path: Path) -> None:
     options = Options()
     options.config_file = str(config_path)
 
-    # The plugin must start without error: comments are stripped, package and
-    # role names are clean.  If the package string retained " # diamond fixture",
-    # discover_category_fullnames would fail or return empty and raise CompileError.
     plugin = SageCategoryProjectionPlugin(options)
     assert FIXTURE_MODULE in plugin._source_modules, (
         "diamond_runtime fixture must appear as a source module — "
         "comment stripping likely failed if the plugin raised CompileError above"
     )
-    # parent role only — element/homset providers must not appear in projections.
     assert all(
         ".ParentMethods" in provider or ".parent_class" in provider
         for provider in plugin._projection_by_provider
@@ -488,12 +478,11 @@ def test_plugin_passthrough_when_no_config_section(tmp_path: Path) -> None:
 
     plugin = SageCategoryProjectionPlugin(options)
 
-    # Passthrough: no projections, no manifest path, no stubs
     assert plugin._projection_by_provider == {}
     assert plugin._manifest_path is None
     assert plugin._manifest.projections == ()
     assert plugin.get_customize_class_mro_hook("any.fullname") is None
-    assert plugin.report_config_data(None) == {"passthrough": "true"}  # type: ignore[arg-type]
+    assert plugin.report_config_data(ReportConfigContext(id=FIXTURE_MODULE, path=str(FIXTURE_PATH), is_check=False)) == {"passthrough": "true"}
 
 
 def test_plugin_fails_clearly_when_no_categories_found_in_packages(
@@ -689,7 +678,6 @@ def test_package_discovery_projects_a_category_over_a_base_ring(
     assert "sage.categories.modules.Modules.ParentMethods" in (
         plugin._projection_by_provider[provider].provider_mro
     )
-    # The axiom category is built as `PointedModules(QQ).FiniteDimensional()`.
     axiom_provider = (
         "tests.fixtures.parametrized_consumer.PointedModules.FiniteDimensional.ParentMethods"
     )
@@ -697,13 +685,14 @@ def test_package_discovery_projects_a_category_over_a_base_ring(
         axiom_provider,
         provider,
     )
-    # `PointedMonoids.Algebras` also inherits `an_instance()` from
-    # `Category_over_base`, but it is a construction over a base category, so
-    # it is not a discovery root.
     assert discover_category_fullnames(("tests.fixtures.parametrized_consumer",)) == (
         "tests.fixtures.parametrized_consumer.PointedModules.FiniteDimensional",
         "tests.fixtures.parametrized_consumer.PointedModules",
         "tests.fixtures.parametrized_consumer.PointedMonoids",
+        "tests.fixtures.parametrized_consumer.LeftPointedModules",
+        "tests.fixtures.parametrized_consumer.RightPointedModules",
+        "tests.fixtures.parametrized_consumer.TwoSidedPointedModules",
+        "tests.fixtures.parametrized_consumer.IntegralTwoSidedPointedModules",
     )
 
 
@@ -712,10 +701,9 @@ def test_a_parameter_dependent_order_keeps_the_sampled_projection(
 ) -> None:
     """One named class, two parameters, the same providers in two orders.
 
-    `TwoSidedPointedModules(QQ)` puts the left structure first and
-    `TwoSidedPointedModules(ZZ)` the right one; discovery builds both. A static
-    type has one MRO, so the provider keeps the order of the category's own
-    sample, `an_instance()` over QQ.
+    The field and integral instances have opposite relative provider orders.
+    A static type has one MRO, so the provider keeps the actual runtime order
+    of the category's own sample, `an_instance()` over QQ.
     """
     config_path = tmp_path / "mypy.ini"
     config_path.write_text(
@@ -739,10 +727,67 @@ def test_a_parameter_dependent_order_keeps_the_sampled_projection(
 
     module = "tests.fixtures.parametrized_consumer"
     provider = f"{module}.TwoSidedPointedModules.ParentMethods"
-    provider_mro = plugin._projection_by_provider[provider].provider_mro
-    assert provider_mro.index(f"{module}.LeftPointedModules.ParentMethods") < (
-        provider_mro.index(f"{module}.RightPointedModules.ParentMethods")
+    from tests.fixtures.parametrized_consumer import TwoSidedPointedModules, ZZ
+
+    field_class = TwoSidedPointedModules.an_instance().parent_class
+    integral_class = TwoSidedPointedModules(ZZ).parent_class
+
+    def fullname(cls: type[object]) -> str:
+        return f"{cls.__module__}.{cls.__qualname__}"
+
+    left, right = (f"{module}.{side}PointedModules" for side in ("Left", "Right"))
+
+    def relative_order(runtime_class: type[object]) -> tuple[str, ...]:
+        return tuple(
+            name.removesuffix(".parent_class") + ".ParentMethods"
+            for cls in runtime_class.__mro__
+            if (name := fullname(cls)) in (left + ".parent_class", right + ".parent_class")
+        )
+
+    sampled_order = relative_order(field_class)
+    integral_order = relative_order(integral_class)
+    assert len(sampled_order) == 2 and sampled_order == integral_order[::-1]
+    roots = discover_category_fullnames((module,))
+    for projection in (
+        plugin._projection_by_provider[provider],
+        provider_projections_for_categories(reversed(roots), roles=("parent",))[provider],
+    ):
+        assert projection.runtime_mro == tuple(map(fullname, field_class.__mro__))
+        assert tuple(p for p in projection.provider_mro if p in sampled_order) == sampled_order
+
+
+def test_conflicting_explicit_parameter_samples_keep_both_runtime_mros() -> None:
+    from sage_mypy_category_plugin.resolver import resolve_projection_manifest
+    from tests.fixtures.parametrized_consumer import (
+        FieldTwoSidedSample,
+        IntegralTwoSidedSample,
     )
+
+    module = "tests.fixtures.parametrized_consumer"
+    provider = f"{module}.TwoSidedPointedModules.ParentMethods"
+    manifest = resolve_projection_manifest(
+        category_fullnames=(
+            f"{module}.FieldTwoSidedSample",
+            f"{module}.IntegralTwoSidedSample",
+        ),
+        roles=("parent",),
+    )
+    record = next(r for r in manifest.unsupported_providers if r.provider == provider)
+    assert provider not in manifest.projection_by_provider
+
+    def runtime_mro(runtime_class: type[object]) -> tuple[str, ...]:
+        return tuple(
+            f"{cls.__module__}.{cls.__qualname__}"
+            for cls in runtime_class.__mro__
+        )
+
+    expected = (
+        runtime_mro(FieldTwoSidedSample.parent_class),
+        runtime_mro(IntegralTwoSidedSample.parent_class),
+    )
+    assert expected[0][0] == expected[1][0] and expected[0] != expected[1]
+    assert record.runtime_classes == (expected[0][0], expected[1][0])
+    assert record.runtime_mros == expected
 
 
 def test_plugin_generates_manifest_from_packages_config(tmp_path: Path) -> None:
@@ -769,7 +814,6 @@ def test_plugin_generates_manifest_from_packages_config(tmp_path: Path) -> None:
 
     plugin = SageCategoryProjectionPlugin(options)
 
-    # Manifest was generated
     manifest_path = cache_dir / "projection-manifest.json"
     assert manifest_path.is_file(), "Plugin should have generated manifest"
     manifest = json.loads(manifest_path.read_text())
@@ -779,7 +823,6 @@ def test_plugin_generates_manifest_from_packages_config(tmp_path: Path) -> None:
         "Production package mode must not generate upstream Sage stubs"
     )
 
-    # Projections are loaded correctly
     bottom_provider = (
         "tests.fixtures.invariant_core.diamond_runtime.BottomCategory.ParentMethods"
     )
@@ -979,7 +1022,6 @@ def test_cached_manifest_projects_functorial_and_parameterized_sage_typeinfo_gra
 def test_plugin_regenerates_from_clean_cache(tmp_path: Path) -> None:
     """Phase 1A: plugin init regenerates when no cache exists."""
     cache_dir = tmp_path / "sage-category-cache"
-    # Ensure clean state
     assert not cache_dir.exists()
 
     config_path = tmp_path / "mypy.ini"
@@ -1003,12 +1045,10 @@ def test_plugin_regenerates_from_clean_cache(tmp_path: Path) -> None:
 
     _plugin = SageCategoryProjectionPlugin(options)
 
-    # Cache was created
     assert cache_dir.is_dir()
     assert (cache_dir / "projection-manifest.json").is_file()
     assert not (cache_dir / "stubs").exists()
 
-    # Second init from same cache works (idempotency)
     _plugin2 = SageCategoryProjectionPlugin(options)
     assert (cache_dir / "projection-manifest.json").is_file()
 
@@ -1043,14 +1083,12 @@ def test_plugin_reuses_cache_on_second_init_without_regenerating(tmp_path: Path)
     options.config_file = str(config_path)
     options.ignore_missing_imports = True
 
-    # First init — cold cache, manifest is generated.
     plugin1 = SageCategoryProjectionPlugin(options)
     manifest_path = cache_dir / "projection-manifest.json"
     assert manifest_path.is_file()
     mtime_after_first_init = manifest_path.stat().st_mtime_ns
     digest_after_first_init = plugin1._manifest.semantic_projection_digest
 
-    # Second init — cache is fresh; manifest must not be rewritten.
     plugin2 = SageCategoryProjectionPlugin(options)
     mtime_after_second_init = manifest_path.stat().st_mtime_ns
 
@@ -1096,13 +1134,11 @@ def test_plugin_detects_stale_source_and_regenerates_in_packages_mode(
     options.config_file = str(config_path)
     options.ignore_missing_imports = True
 
-    # First init — cold cache, manifest generated.
     SageCategoryProjectionPlugin(options)
     manifest_path = cache_dir / "projection-manifest.json"
     assert manifest_path.is_file()
     mtime_after_first_init = manifest_path.stat().st_mtime_ns
 
-    # Identify a tracked source module (the fixture package __init__ or first .py).
     manifest = load_manifest(manifest_path)
     tracked_paths = [
         Path(record.path)
@@ -1115,14 +1151,12 @@ def test_plugin_detects_stale_source_and_regenerates_in_packages_mode(
     original_atime = original_stat.st_atime_ns
     original_mtime = original_stat.st_mtime_ns
 
-    # Bump mtime_ns by 1 ns — simulates a file save without changing content.
     try:
         os.utime(
             source_to_touch,
             ns=(original_atime, original_mtime + 1),
         )
 
-        # Second init — stale source detected → manifest regenerated.
         SageCategoryProjectionPlugin(options)
         mtime_after_second_init = manifest_path.stat().st_mtime_ns
 
@@ -1131,7 +1165,6 @@ def test_plugin_detects_stale_source_and_regenerates_in_packages_mode(
             "plugin failed to detect the source mutation and regenerate"
         )
     finally:
-        # Restore the original mtime so the repo is not dirtied.
         os.utime(source_to_touch, ns=(original_atime, original_mtime))
 
 
@@ -1163,18 +1196,14 @@ def test_plugin_recovers_from_corrupt_cache_in_packages_mode(tmp_path: Path) -> 
     options.config_file = str(config_path)
     options.ignore_missing_imports = True
 
-    # First init — generates valid cache.
     SageCategoryProjectionPlugin(options)
     manifest_path = cache_dir / "projection-manifest.json"
     assert manifest_path.is_file()
 
-    # Corrupt the manifest with invalid JSON.
     manifest_path.write_text("{ this is not valid JSON !!!")
 
-    # Second init — corrupt manifest detected → graceful regeneration → no CompileError.
     plugin_after_recovery = SageCategoryProjectionPlugin(options)
 
-    # The manifest must now be a valid, loadable file again.
     recovered_manifest = load_manifest(manifest_path)
     assert recovered_manifest.projections, (
         "Recovered manifest must contain projections after regeneration from corrupt cache"
@@ -1244,7 +1273,7 @@ def _plugin_config_data(config_path: Path) -> dict[str, str]:
     options = Options()
     options.config_file = str(config_path)
     return SageCategoryProjectionPlugin(options).report_config_data(
-        ctx=None,  # type: ignore[arg-type]
+        ctx=ReportConfigContext(id=FIXTURE_MODULE, path=str(FIXTURE_PATH), is_check=False),
     )
 
 
