@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import override
+from typing import assert_type, override
 
 from sage.categories.category import Category
 from sage.categories.covariant_functorial_construction import (
@@ -105,4 +105,63 @@ class DeclaredReceiverOverride(LocalCategoryBase):
 def declared_receiver_override_value(
     parent: DeclaredReceiverOverride.ParentMethods,
 ) -> int:
-    return parent.an_element()
+    return assert_type(parent.an_element(), int)
+
+
+class InheritedReceiverOverride(LocalCategoryBase):
+    @override
+    def super_categories(self) -> list[Category]:
+        return [DeclaredReceiverOverride()]
+
+    class ParentMethods:
+        def receiver_only_value(self) -> Category:
+            return self.category()
+
+
+def inherited_receiver_override_value(
+    parent: InheritedReceiverOverride.ParentMethods,
+) -> int:
+    return assert_type(parent.an_element(), int)
+
+
+class ReceiverCategoryOverride(LocalCategoryBase):
+    @override
+    def super_categories(self) -> list[Category]:
+        return []
+
+    class ParentMethods:
+        def category(self) -> ReceiverCategoryOverride:
+            return ReceiverCategoryOverride()
+
+
+class FixtureRing(Parent):
+    pass
+
+
+class ReceiverRingOverride(LocalCategoryBase):
+    @override
+    def super_categories(self) -> list[Category]:
+        return []
+
+    class ParentMethods:
+        def base_ring(self) -> FixtureRing:
+            return FixtureRing()
+
+
+class JoinedReceiverOverride(LocalCategoryBase):
+    @override
+    def super_categories(self) -> list[Category]:
+        return [ReceiverRingOverride(), ReceiverCategoryOverride()]
+
+    class ParentMethods:
+        def joined_value(self) -> int:
+            return 2
+
+
+def joined_receiver_override_value(
+    parent: JoinedReceiverOverride.ParentMethods,
+) -> tuple[ReceiverCategoryOverride, FixtureRing]:
+    return (
+        assert_type(parent.category(), ReceiverCategoryOverride),
+        assert_type(parent.base_ring(), FixtureRing),
+    )

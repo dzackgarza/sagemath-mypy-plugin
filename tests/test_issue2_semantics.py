@@ -4,7 +4,16 @@ from pathlib import Path
 
 from mypy.build import BuildResult, build
 from mypy.modulefinder import BuildSource
+from mypy.nodes import TypeInfo
 from mypy.options import Options
+
+from tests.fixtures.invariant_core.issue2_semantics import (
+    DeclaredReceiverOverride,
+    FixtureRing,
+    InheritedReceiverOverride,
+    JoinedReceiverOverride,
+    ReceiverCategoryOverride,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_MODULE = "tests.fixtures.invariant_core.issue2_semantics"
@@ -35,6 +44,41 @@ def test_issue2_method_container_receiver_behavior_matrix(tmp_path: Path) -> Non
     )
 
     assert not with_plugin.errors, with_plugin.errors
+    assert _contains(
+        invalid_with_plugin,
+        'Incompatible return value type (got "int", expected "str")',
+        "[return-value]",
+    )
+    assert _contains(
+        invalid_without_plugin, INVALID_FIXTURE_PATH.name,
+        "ParentMethods", "an_element", "[attr-defined]",
+    )
+
+    def projected_name(cls: type) -> str:
+        name = f"{cls.__module__}.{cls.__qualname__}"
+        if name.endswith(".parent_class"):
+            return name.removesuffix(".parent_class") + ".ParentMethods"
+        return name
+
+    for category_type in (
+        DeclaredReceiverOverride, InheritedReceiverOverride, JoinedReceiverOverride,
+    ):
+        runtime = category_type().parent_class
+        outer = with_plugin.files[FIXTURE_MODULE].names[category_type.__name__].node
+        assert isinstance(outer, TypeInfo)
+        provider = outer.names["ParentMethods"].node
+        assert isinstance(provider, TypeInfo)
+        assert tuple(base.fullname for base in provider.mro) == tuple(
+            map(projected_name, runtime.__mro__)
+        )
+        assert tuple(base.type.fullname for base in provider.bases) == tuple(
+            projected_name(base) for base in runtime.__bases__ if base is not object
+        )
+    assert DeclaredReceiverOverride().parent_class().an_element() == 7
+    assert InheritedReceiverOverride().parent_class().an_element() == 7
+    joined = JoinedReceiverOverride().parent_class()
+    assert isinstance(joined.category(), ReceiverCategoryOverride)
+    assert isinstance(joined.base_ring(), FixtureRing)
 
     assert _contains(
         without_plugin,
@@ -151,6 +195,7 @@ def _write_classcall_sage_stubs(
                 "class Parent:",
                 "    def category(self) -> Category: ...",
                 "    def an_element(self) -> Element: ...",
+                "    def base_ring(self) -> Parent | None: ...",
                 "",
             )
         )
@@ -320,6 +365,7 @@ def _write_visible_sage_stubs(tmp_path: Path) -> Path:
                 "class Parent:",
                 "    def category(self) -> Category: ...",
                 "    def an_element(self) -> Element: ...",
+                "    def base_ring(self) -> Parent | None: ...",
                 "",
             )
         )

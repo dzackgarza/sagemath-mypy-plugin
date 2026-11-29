@@ -9,13 +9,22 @@ from pathlib import Path
 from typing import Callable
 
 from mypy.errors import CompileError
-from mypy.nodes import Decorator, FuncDef, MypyFile, OverloadedFuncDef, PlaceholderNode, TypeAlias, TypeInfo
+from mypy.nodes import (
+    Decorator,
+    FuncDef,
+    MypyFile,
+    OverloadedFuncDef,
+    PlaceholderNode,
+    SymbolTableNode,
+    TypeAlias,
+    TypeInfo,
+)
 from mypy.options import Options
 from mypy.plugin import AnalyzeTypeContext, ClassDefContext, MethodContext, Plugin, ReportConfigContext
 from mypy.typeanal import TypeAnalyser
 from mypy.types import Instance, Type, get_proper_type
 from pydantic import ValidationError
-from sage.categories.category import Category as _SageCategory  # type: ignore[import-untyped]
+from sage.categories.category import Category as _SageCategory
 
 from sage_mypy_category_plugin.manifest import (
     ProjectionManifest,
@@ -28,7 +37,7 @@ from sage_mypy_category_plugin.projection import ProviderProjection, ProviderRol
 CONFIG_SECTION = "sage-mypy-category-plugin"
 MYPY_OBJECT = "builtins.object"
 SAGE_PARENT = "sage.structure.parent.Parent"
-# The class that defines `Category.__call__`, named from the class itself.
+RECEIVER_SURFACE_METADATA = "sage_category_receiver_surface"
 SAGE_CATEGORY = f"{_SageCategory.__module__}.{_SageCategory.__qualname__}"
 MYPY_DEP_PRIORITY = 10
 IGNORED_FORWARDED_METHODS = frozenset(
@@ -54,9 +63,6 @@ class SageCategoryProjectionPlugin(Plugin):
         config = _read_plugin_config(options)
 
         if not config.packages:
-            # Passthrough: plugin is listed in [mypy] plugins but has no
-            # [sage-mypy-category-plugin] section or packages configured.
-            # No generation, no projection, no stubs.
             self._strict = config.strict
             self._manifest = ProjectionManifest.model_construct(
                 projections=(), source_modules=[]
@@ -94,13 +100,17 @@ class SageCategoryProjectionPlugin(Plugin):
         return self._customize_provider_mro
 
     def get_type_analyze_hook(self, fullname: str) -> Callable[[AnalyzeTypeContext], Type] | None:
-        """Analyze a reported role alias using its declaration and original arguments."""
+        """Analyze a reported role alias using its declaration and original arguments.
+
+        Native aliases keep native semantics. Projected declarations may inherit
+        written role containers, so use mypy's member lookup. An incomplete
+        reference causes mypy to reanalyze the original annotation later.
+        """
         target = self._manifest.type_aliases.get(fullname)
         if target is None:
             return None
         symbol = self.lookup_fully_qualified(fullname)
         if symbol is not None and isinstance(symbol.node, TypeAlias):
-            # A source/stub type alias already has native mypy semantics.
             return None
 
         def analyze_alias(ctx: AnalyzeTypeContext) -> Type:
@@ -108,8 +118,6 @@ class SageCategoryProjectionPlugin(Plugin):
             owner, _, member = target.rpartition(".")
             owner_symbol = self.lookup_fully_qualified(owner)
             if owner_symbol is not None and isinstance(owner_symbol.node, TypeInfo):
-                # Projected declarations can inherit their written role containers.
-                # Use mypy's member lookup, as its qualified type analysis does.
                 symbol = owner_symbol.node.get(member)
             else:
                 symbol = self.lookup_fully_qualified(target)
@@ -129,8 +137,6 @@ class SageCategoryProjectionPlugin(Plugin):
                         )
                     )
                 ):
-                    # anal_type discards this result after an incomplete reference,
-                    # then re-analyzes the original annotation once its owner exists.
                     ctx.api.api.record_incomplete_ref()
                     return ctx.type
                 raise CompileError([f"Compiler type alias {fullname!r} references missing declaration {target!r}"])
@@ -149,10 +155,9 @@ class SageCategoryProjectionPlugin(Plugin):
         `Category.__call__` constructs an object of the category, an instance
         of `C.parent_class`, whose methods the parent provider of `C` projects.
         The sidecar stub can only say `SageObject`. GOALS.md Suppression
-        Registry records this hook under CONTRACT.md BP7.
+        Registry records this hook under CONTRACT.md BP7. Mypy names the method
+        after the receiver's class; the callback checks its actual definition.
         """
-        # mypy names the method after the receiver's class, so the callback
-        # decides whether the receiver's `__call__` is `Category.__call__`.
         if not fullname.endswith(".__call__"):
             return None
         return self._category_call_type
@@ -212,7 +217,6 @@ class SageCategoryProjectionPlugin(Plugin):
 
     def report_config_data(self, ctx: ReportConfigContext) -> dict[str, str]:
         if self._manifest_path is None:
-            # Passthrough: no projection configured.
             return {"passthrough": "true"}
         return {
             "manifest_path": str(self._manifest_path),
@@ -390,6 +394,7 @@ def _lookup_typeinfos(
     fullnames: tuple[str, ...],
     strict: bool,
 ) -> tuple[TypeInfo, ...] | None:
+    """Defer incomplete symbol references until their TypeInfos are available."""
     typeinfos: list[TypeInfo] = []
     missing_names: list[str] = []
     for fullname in fullnames:
@@ -401,9 +406,6 @@ def _lookup_typeinfos(
 
     if missing_names:
         if not ctx.api.final_iteration:
-            # Symbols may not be registered yet on this analysis pass —
-            # defer so mypy reprocesses this class definition after more
-            # TypeInfos are available.
             ctx.api.defer()
             return None
         if not strict:
@@ -463,6 +465,12 @@ def _install_provider_receiver_surface(
     *,
     strict: bool,
 ) -> None:
+    """Resolve genuine provider declarations before receiver fallbacks.
+
+    Record inserted symbols so reanalysis and descendants distinguish them from
+    declarations, including when a preceding provider's fallback would otherwise
+    shadow a later genuine declaration. The runtime-projected MRO stays unchanged.
+    """
     receiver_fullname = _receiver_fullname_for_role(projection)
     if receiver_fullname is None:
         return
@@ -487,21 +495,77 @@ def _install_provider_receiver_surface(
         promotion_type = Instance(promotion_info, [])
         if promotion_type not in ctx.cls.info._promote:
             ctx.cls.info._promote.append(promotion_type)
-    declared_names = {
-        statement.name
-        for statement in ctx.cls.defs.body
-        if isinstance(statement, (FuncDef, Decorator, OverloadedFuncDef))
-    }
+    info = ctx.cls.info
+    previous = info.metadata.pop(RECEIVER_SURFACE_METADATA, {})
+    for name, fullname in previous.items():
+        existing = info.names.get(name)
+        if (
+            existing is not None
+            and existing.node is not None
+            and existing.node.fullname == fullname
+        ):
+            del info.names[name]
+
+    declared_names = _declared_method_names(info)
+    declared_in_bases = [(base, _declared_method_names(base)) for base in info.mro[1:]]
+    inserted: dict[str, str] = {}
+    deferred = False
     for receiver_base in receiver_info.mro:
         for name, symbol in receiver_base.names.items():
-            if (
-                not name.startswith("_")
-                and name not in ctx.cls.info.names
-                and name not in declared_names
-            ):
-                ctx.cls.info.names[name] = symbol
+            if name.startswith("_") or name in info.names or name in declared_names:
+                continue
+            genuine = None
+            genuine_base = None
+            pending = False
+            for provider_base, base_declarations in declared_in_bases:
+                member = provider_base.names.get(name)
+                if (
+                    member is None
+                    or member.node is None
+                    or isinstance(member.node, PlaceholderNode)
+                ):
+                    if name in base_declarations:
+                        pending = True
+                        break
+                    continue
+                if not _is_inserted_receiver_symbol(provider_base, name, member):
+                    genuine = member
+                    genuine_base = provider_base
+                    break
+            if pending:
+                if not ctx.api.final_iteration:
+                    deferred = True
+                elif strict:
+                    ctx.api.fail(f"Sage category provider member is missing: {name}", ctx.cls)
+                continue
+            if genuine is not None and genuine_base is info.mro[1]:
+                continue
+            selected = genuine if genuine is not None else symbol
+            if selected.node is not None:
+                info.names[name] = selected
+                inserted[name] = selected.node.fullname
+    info.metadata[RECEIVER_SURFACE_METADATA] = inserted
+    if deferred:
+        ctx.api.defer()
     if projection.role == "subcategory":
         _install_subcategory_methods_on_category(receiver_info, ctx.cls.info)
+
+
+def _declared_method_names(info: TypeInfo) -> set[str]:
+    return {
+        statement.name
+        for statement in info.defn.defs.body
+        if isinstance(statement, (FuncDef, Decorator, OverloadedFuncDef))
+    }
+
+
+def _is_inserted_receiver_symbol(
+    info: TypeInfo, name: str, symbol: SymbolTableNode,
+) -> bool:
+    return (
+        symbol.node is not None
+        and info.metadata.get(RECEIVER_SURFACE_METADATA, {}).get(name) == symbol.node.fullname
+    )
 
 
 def _public_provider_methods(provider_info: TypeInfo) -> tuple[str, ...]:
@@ -566,10 +630,10 @@ def _install_forwarded_methods(
                 available_names.add(name)
 
 
-# ── Config parsing ───────────────────────────────────────────────────────────
 
 
 def _read_plugin_config(options: Options) -> PluginConfig:
+    """An absent plugin section is unconfigured passthrough, not a strict fallback."""
     if options.config_file is None:
         raise CompileError(["mypy config file is required"])
 
@@ -580,11 +644,6 @@ def _read_plugin_config(options: Options) -> PluginConfig:
         raise CompileError([f"Could not read {config_path}"])
 
     if not parser.has_section(CONFIG_SECTION):
-        # No plugin config section present: passthrough mode.
-        # The plugin is listed in [mypy] plugins but has no configuration.
-        # Return empty config so __init__ skips generation and projection.
-        # This is not a silent fallback (I4): there is no strict mode to
-        # enforce and no configured packages to project.
         return PluginConfig()
 
     has_packages = parser.has_option(CONFIG_SECTION, "packages")
@@ -656,7 +715,6 @@ def _parse_roles(
     valid_roles: tuple[ProviderRole, ...] = get_args(ProviderRole)
     roles: list[ProviderRole] = []
     for raw in raw_roles:
-        # Map user-friendly names to ProviderRole literals
         role = _normalize_role_name(raw)
         if role not in valid_roles:
             raise CompileError(
@@ -672,7 +730,6 @@ def _parse_roles(
 def _normalize_role_name(raw: str) -> str:
     """Map common role name variants to ProviderRole literals."""
     normalized = raw.strip().lower()
-    # Handle combined names like "homset_parent" -> "homset_parent", "homset parent" -> "homset_parent"
     role_map = {
         "parent": "parent",
         "element": "element",
@@ -688,10 +745,10 @@ def _normalize_role_name(raw: str) -> str:
     return role_map.get(normalized, normalized)
 
 
-# ── Manifest generation ──────────────────────────────────────────────────────
 
 
 def _generate_and_cache(config: PluginConfig) -> tuple[ProjectionManifest, Path]:
+    """Reuse a valid manifest before discovery; upstream visibility comes from the sidecar."""
     from sage_mypy_category_plugin.resolver import (
         discover_category_fullnames,
         resolve_projection_manifest,
@@ -701,15 +758,11 @@ def _generate_and_cache(config: PluginConfig) -> tuple[ProjectionManifest, Path]
     cache_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = cache_dir / "projection-manifest.json"
 
-    # Phase 1B: attempt cache reuse before running expensive category discovery.
-    # _try_load_cached_manifest returns None and logs the reason on any miss.
     if manifest_path.is_file():
         cached = _try_load_cached_manifest(manifest_path)
         if cached is not None:
             return cached, manifest_path
 
-    # Full generation: discover categories and resolve projections. Upstream
-    # Sage provider visibility is supplied by the Sage-version sidecar stubs.
     category_fullnames = discover_category_fullnames(config.packages)
     if not category_fullnames:
         raise CompileError(

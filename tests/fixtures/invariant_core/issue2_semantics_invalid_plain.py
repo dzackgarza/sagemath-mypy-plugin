@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from sage.categories.category import Category
 
+from tests.fixtures.invariant_core.issue2_semantics import InheritedReceiverOverride
+
 
 class InvalidPlainNested:
     class ParentMethods:
@@ -31,3 +33,9 @@ class UnrelatedAssignedMethods:
 
 class PlainAssignedChild(PlainAssignedRoot):
     ParentMethods = UnrelatedAssignedMethods
+
+
+def incompatible_inherited_receiver_override(
+    parent: InheritedReceiverOverride.ParentMethods,
+) -> str:
+    return parent.an_element()
