@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib import import_module
 from typing import cast
 import pytest
 
@@ -13,29 +14,22 @@ from sage_mypy_category_plugin.oracle import unsupported_provider_traces
 from sage_mypy_category_plugin.oracle import _provider_bases_without_self
 from sage_mypy_category_plugin.oracle import _project_runtime_classes
 from sage_mypy_category_plugin.oracle import _provider_fullname_from_runtime_class_or_none
-from tests.fixtures.invariant_core.diamond_runtime import (
-    BottomCategory,
-    LeftCategory,
-    RightCategory,
-    TopCategory,
-)
-from tests.fixtures.invariant_core.functorial.cartesian_products import (
-    CartesianProductsCategory,
-)
-from tests.fixtures.invariant_core.functorial.tensor_products import (
-    TensorProductsCategory,
-)
 from tests.fixtures.invariant_core.local_wrapper import LocalCategoryBase
-from tests.fixtures.invariant_core.parameterized import (
-    ModulesOverIntegers,
-    ModulesOverRationals,
-    VectorSpacesOverRationals,
-)
-from tests.fixtures.invariant_core.provider_conflict import (
-    SharedParentMethods,
-    SharedProviderBottomCategory,
-    SharedProviderTopCategory,
-)
+diamond_runtime = import_module("tests.fixtures.invariant_core.diamond_runtime")
+BottomCategory = diamond_runtime.BottomCategory
+LeftCategory = diamond_runtime.LeftCategory
+RightCategory = diamond_runtime.RightCategory
+TopCategory = diamond_runtime.TopCategory
+CartesianProductsCategory = import_module("tests.fixtures.invariant_core.functorial.cartesian_products").CartesianProductsCategory
+TensorProductsCategory = import_module("tests.fixtures.invariant_core.functorial.tensor_products").TensorProductsCategory
+parameterized = import_module("tests.fixtures.invariant_core.parameterized")
+ModulesOverIntegers = parameterized.ModulesOverIntegers
+ModulesOverRationals = parameterized.ModulesOverRationals
+VectorSpacesOverRationals = parameterized.VectorSpacesOverRationals
+provider_conflict = import_module("tests.fixtures.invariant_core.provider_conflict")
+SharedParentMethods = provider_conflict.SharedParentMethods
+SharedProviderBottomCategory = provider_conflict.SharedProviderBottomCategory
+SharedProviderTopCategory = provider_conflict.SharedProviderTopCategory
 
 
 def _class_fullname(cls: type[object]) -> str:
@@ -364,17 +358,13 @@ def test_decorated_behavior_projection_matches_sage_runtime_mro() -> None:
 
 
 def test_category_specs_like_parent_projection_uses_local_wrapper_alias() -> None:
-    from tests.fixtures.invariant_core.category_specs_like.cat import (
-        Category,
-        Category_singleton,
-    )
-    from tests.fixtures.invariant_core.category_specs_like.rings import (
-        Rings,
-        _RingObjectMethods,
-    )
-    from tests.fixtures.invariant_core.category_specs_like.rings.subcategories.commutative import (
-        _CommutativeRings,
-    )
+    category_types = import_module("tests.fixtures.invariant_core.category_specs_like.cat")
+    Category = category_types.Category
+    Category_singleton = category_types.Category_singleton
+    rings = import_module("tests.fixtures.invariant_core.category_specs_like.rings")
+    Rings = rings.Rings
+    _RingObjectMethods = rings._RingObjectMethods
+    _CommutativeRings = import_module("tests.fixtures.invariant_core.category_specs_like.rings.subcategories.commutative")._CommutativeRings
 
     assert Rings.__bases__ == (Category_singleton,)
     assert _CommutativeRings.__bases__ == (Category,)

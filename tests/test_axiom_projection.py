@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-import sage.all  # type: ignore[import-untyped] # noqa: F401
-from sage.categories.finite_sets import FiniteSets  # type: ignore[import-untyped]
-from sage.categories.objects import Objects  # type: ignore[import-untyped]
-from sage.categories.sets_cat import Sets  # type: ignore[import-untyped]
+from importlib import import_module
+
+from sage.categories.finite_sets import FiniteSets
+from sage.categories.objects import Objects
+from sage.categories.sets_cat import Sets
 
 from sage_mypy_category_plugin.oracle import provider_projections_for_categories
-from tests.fixtures.invariant_core.axioms import AxiomRootCategory
-from tests.fixtures.invariant_core.linked_axiom_finite import LinkedFiniteAxiomCategory
-from tests.fixtures.invariant_core.linked_axiom_root import LinkedAxiomRootCategory
+
+import_module("sage.all")
+AxiomRootCategory = import_module("tests.fixtures.invariant_core.axioms").AxiomRootCategory
+LinkedFiniteAxiomCategory = import_module("tests.fixtures.invariant_core.linked_axiom_finite").LinkedFiniteAxiomCategory
+LinkedAxiomRootCategory = import_module("tests.fixtures.invariant_core.linked_axiom_root").LinkedAxiomRootCategory
 
 AXIOM_MODULE = "tests.fixtures.invariant_core.axioms"
 NESTED_AXIOM_CATEGORY = f"{AXIOM_MODULE}.AxiomRootCategory.Finite"

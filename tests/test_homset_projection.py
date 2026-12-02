@@ -1,21 +1,23 @@
 from __future__ import annotations
 
-import sage.all  # type: ignore[import-untyped] # noqa: F401
-from sage.categories.homsets import Homsets  # type: ignore[import-untyped]
-from sage.categories.objects import Objects  # type: ignore[import-untyped]
-from sage.categories.sets_cat import Sets  # type: ignore[import-untyped]
+from importlib import import_module
+
+from sage.categories.homsets import Homsets
+from sage.categories.objects import Objects
+from sage.categories.sets_cat import Sets
 
 from sage_mypy_category_plugin.oracle import provider_projections_for_categories
 from sage_mypy_category_plugin.oracle import unsupported_provider_traces
-from tests.fixtures.invariant_core.provider_roles.homsets import (
-    BottomCategory,
-    LocalFiniteEndHomCategory,
-    RefinedSharedHomsetProviderCategory,
-    SharedHomsetProviderCategory,
-    SharedHomsetParentMethods,
-    SharedStandaloneHomCategory,
-    TopCategory,
-)
+
+import_module("sage.all")
+homsets = import_module("tests.fixtures.invariant_core.provider_roles.homsets")
+BottomCategory = homsets.BottomCategory
+LocalFiniteEndHomCategory = homsets.LocalFiniteEndHomCategory
+RefinedSharedHomsetProviderCategory = homsets.RefinedSharedHomsetProviderCategory
+SharedHomsetProviderCategory = homsets.SharedHomsetProviderCategory
+SharedHomsetParentMethods = homsets.SharedHomsetParentMethods
+SharedStandaloneHomCategory = homsets.SharedStandaloneHomCategory
+TopCategory = homsets.TopCategory
 
 
 def _class_fullname(cls: type[object]) -> str:

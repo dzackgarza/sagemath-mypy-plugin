@@ -727,7 +727,9 @@ def test_a_parameter_dependent_order_keeps_the_sampled_projection(
 
     module = "tests.fixtures.parametrized_consumer"
     provider = f"{module}.TwoSidedPointedModules.ParentMethods"
-    from tests.fixtures.parametrized_consumer import TwoSidedPointedModules, ZZ
+    consumer = import_module("tests.fixtures.parametrized_consumer")
+    TwoSidedPointedModules = consumer.TwoSidedPointedModules
+    ZZ = consumer.ZZ
 
     field_class = TwoSidedPointedModules.an_instance().parent_class
     integral_class = TwoSidedPointedModules(ZZ).parent_class
@@ -758,10 +760,9 @@ def test_a_parameter_dependent_order_keeps_the_sampled_projection(
 
 def test_conflicting_explicit_parameter_samples_keep_both_runtime_mros() -> None:
     from sage_mypy_category_plugin.resolver import resolve_projection_manifest
-    from tests.fixtures.parametrized_consumer import (
-        FieldTwoSidedSample,
-        IntegralTwoSidedSample,
-    )
+    consumer = import_module("tests.fixtures.parametrized_consumer")
+    FieldTwoSidedSample = consumer.FieldTwoSidedSample
+    IntegralTwoSidedSample = consumer.IntegralTwoSidedSample
 
     module = "tests.fixtures.parametrized_consumer"
     provider = f"{module}.TwoSidedPointedModules.ParentMethods"

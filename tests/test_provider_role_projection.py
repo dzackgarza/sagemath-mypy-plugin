@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from tests.fixtures.invariant_core.provider_roles.diamond import (
-    BottomCategory,
-    LeftCategory,
-    RightCategory,
-    TopCategory,
-)
+from importlib import import_module
+
 from sage_mypy_category_plugin.oracle import provider_projections_for_categories
+
+diamond = import_module("tests.fixtures.invariant_core.provider_roles.diamond")
+BottomCategory = diamond.BottomCategory
+LeftCategory = diamond.LeftCategory
+RightCategory = diamond.RightCategory
+TopCategory = diamond.TopCategory
 
 
 def _class_fullname(cls: type[object]) -> str:
