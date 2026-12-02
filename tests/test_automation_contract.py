@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import tomllib
 from pathlib import Path
@@ -9,16 +10,17 @@ PLUGIN_PACKAGE = REPO_ROOT / "sage_mypy_category_plugin"
 SAGE_STUBS_DEVELOPMENT_REF = "main"
 
 
-def test_justfile_exposes_final_state_validation_recipes() -> None:
+def test_justfile_keeps_final_state_validation_private() -> None:
     result = subprocess.run(
-        ("just", "--summary"),
+        ("just", "--json"),
         cwd=REPO_ROOT,
         check=True,
         capture_output=True,
         text=True,
     )
 
-    recipes = frozenset(result.stdout.split())
+    recipes = json.loads(result.stdout)["recipes"]
+    private_recipes = {name for name, recipe in recipes.items() if recipe["private"]}
 
     assert {
         "generate-manifest",
@@ -34,7 +36,8 @@ def test_justfile_exposes_final_state_validation_recipes() -> None:
         "test-structural",
         "test-supported-mypy",
         "typecheck",
-    } <= recipes
+    } <= private_recipes
+    assert set(recipes) - private_recipes == {"test-file"}
 
 
 def test_generate_manifest_recipe_forwards_cli_arguments() -> None:
@@ -67,9 +70,14 @@ def test_production_validation_recipes_do_not_expose_wrapper_or_stub_generation(
 
 
 def test_release_check_runs_final_architecture_gates() -> None:
-    justfile = (REPO_ROOT / "justfile").read_text(encoding="utf-8")
-    release_check = justfile.split("[group('test')]\nrelease-check:", maxsplit=1)[1]
-    release_check = release_check.split("\n[group(", maxsplit=1)[0]
+    result = subprocess.run(
+        ("just", "--show", "release-check"),
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    release_check = result.stdout
 
     assert "just test-performance" in release_check
     assert "just test-structural -q" in release_check
@@ -129,10 +137,6 @@ def test_plugin_config_does_not_accept_pre_generated_manifest_option() -> None:
     assert "debug_manifest" not in plugin_source
     assert 'has_option(CONFIG_SECTION, "manifest")' not in plugin_source
 
-
-# ---------------------------------------------------------------------------
-# CONTRACT.md sentinel checks — automated enforcement of banned patterns
-# ---------------------------------------------------------------------------
 
 def _rg_count(pattern: str, path: Path) -> list[str]:
     """Return lines from ripgrep that match pattern in path, or [] if none."""
@@ -228,7 +232,6 @@ def test_contract_no_unconditional_skip_markers_in_tests() -> None:
     skip or skipif in this repo.
     """
     tests_dir = REPO_ROOT / "tests"
-    # Match only decorator lines: leading whitespace then @pytest.mark.skip/skipif
     hits = _rg_count(r"^\s*@pytest\.mark\.(skip|skipif)\b", tests_dir)
     assert hits == [], (
         "Found @pytest.mark.skip or @pytest.mark.skipif in tests — "
@@ -247,9 +250,6 @@ def test_contract_no_xfail_without_strict_in_tests() -> None:
     test only enforces the strict= requirement mechanically).
     """
     tests_dir = REPO_ROOT / "tests"
-    # Match @pytest.mark.xfail lines that lack strict=True.
-    # A line with strict=True is acceptable; one without it is banned.
-    # Match only decorator lines: leading whitespace then @pytest.mark.xfail
     xfail_hits = _rg_count(r"^\s*@pytest\.mark\.xfail\b", tests_dir)
     non_strict_hits = [
         line for line in xfail_hits if "strict=True" not in line
@@ -295,9 +295,6 @@ def test_contract_fixtures_use_local_wrapper_not_direct_sage_category() -> None:
     """
     fixtures_dir = REPO_ROOT / "tests" / "fixtures"
     hits = _rg_count(r"class \w+\(Category\)", fixtures_dir)
-    # The only permitted Category base in fixture code is the local cat wrapper
-    # (tests.fixtures.invariant_core.category_specs_like.cat.Category), not the
-    # bare Sage Category. Filter out lines that import from the local cat package.
     direct_sage_hits = [
         line
         for line in hits

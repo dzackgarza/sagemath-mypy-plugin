@@ -1,5 +1,5 @@
 set shell := ["bash", "-uc"]
-sage_python := `just -f ~/ai-review-ci/justfiles/sage.just -d . _sage-python`
+sage_python := env("SAGE_PYTHON_BIN", join(parent_directory(env("SAGE_BIN")), "python"))
 
 [private]
 @default:
