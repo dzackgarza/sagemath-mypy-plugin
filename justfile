@@ -1,8 +1,13 @@
 set shell := ["bash", "-uc"]
-export SAGE_BIN := env_var_or_default("SAGE_BIN", "/home/dzack/gitclones/sage-dev-allopts/.venv/bin/sage")
+sage_python := `just -f ~/ai-review-ci/justfiles/sage.just -d . _sage-python`
 
+[private]
 @default:
   just --list
+
+[doc("Run one Sage test file or one exact case in it.")]
+test-file file case="":
+  @just -f ~/ai-review-ci/justfiles/sage.just -d . test-file {{quote(file)}} {{quote(case)}}
 
 [private]
 test-commit:
@@ -13,6 +18,7 @@ test-push:
   just test-commit
   just test -q
 
+[private]
 @test *args:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -20,7 +26,7 @@ test-push:
   args=({{args}})
   for arg in "${args[@]}"; do
     if [[ "$arg" != -* ]]; then
-      "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" -m pytest "${args[@]}"
+      {{quote(sage_python)}} -m pytest "${args[@]}"
       exit
     fi
   done
@@ -51,7 +57,7 @@ test-push:
     label="${labels[$index]}"
     read -r -a files <<< "${commands[$index]}"
     (
-      "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" -m pytest "${files[@]}" "${args[@]}"
+      {{quote(sage_python)}} -m pytest "${files[@]}" "${args[@]}"
     ) >"${output_dir}/${label}.log" 2>&1 &
     printf '%s\n' "$!" >"${output_dir}/${label}.pid"
   done
@@ -70,30 +76,37 @@ test-push:
   exit "$failures"
 
 [group('test')]
+[private]
 test-structural *args:
   just test tests/test_oracle_projection.py tests/test_homset_projection.py tests/test_provider_role_projection.py tests/test_axiom_projection.py {{args}}
 
 [group('test')]
+[private]
 test-manifest *args:
   just test tests/test_manifest.py {{args}}
 
 [group('test')]
+[private]
 test-plugin-projection *args:
   just test tests/test_plugin_projection.py {{args}}
 
 [group('test')]
+[private]
 test-production-lifecycle *args:
   just test tests/test_production_lifecycle.py {{args}}
 
 [group('test')]
+[private]
 test-resolver-cli *args:
   just test tests/test_resolver_cli.py {{args}}
 
 [group('test')]
+[private]
 test-behavior *args:
   just test tests/test_behavior_matrix.py tests/test_role_behavior_matrix.py tests/test_issue2_semantics.py tests/test_declared_aliases.py tests/test_graph_mor_behavior.py {{args}}
 
 [group('test')]
+[private]
 test-mutation:
   just test \
     tests/test_manifest.py::test_manifest_semantic_digest_tracks_projection_changes \
@@ -105,6 +118,7 @@ test-mutation:
     -q
 
 [group('test')]
+[private]
 test-performance max_seconds="180":
   #!/usr/bin/env bash
   set -euo pipefail
@@ -126,10 +140,11 @@ test-performance max_seconds="180":
   PY
 
 [group('test')]
+[private]
 test-supported-mypy:
   #!/usr/bin/env bash
   set -euo pipefail
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" - <<'PY'
+  {{quote(sage_python)}} - <<'PY'
   from __future__ import annotations
 
   from pathlib import Path
@@ -152,6 +167,7 @@ test-supported-mypy:
   PY
 
 [group('test')]
+[private]
 release-check:
   just test-performance
   just test-structural -q
@@ -164,40 +180,45 @@ release-check:
   just test-mutation
 
 [group('build')]
+[private]
 install-sidecar:
   #!/usr/bin/env bash
   set -euo pipefail
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" -m pip install --force-reinstall "git+https://github.com/dzackgarza/sage-stubs@main"
+  {{quote(sage_python)}} -m pip install --force-reinstall "git+https://github.com/dzackgarza/sage-stubs@main"
 
 [group('build')]
+[private]
 generate-manifest *args:
   #!/usr/bin/env bash
   set -euo pipefail
   export PYTHONPATH="${PWD}${PYTHONPATH:+:${PYTHONPATH}}"
   args=({{args}})
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" -m sage_mypy_category_plugin.resolver "${args[@]}"
+  {{quote(sage_python)}} -m sage_mypy_category_plugin.resolver "${args[@]}"
 
 [group('validate')]
+[private]
 typecheck *args:
   #!/usr/bin/env bash
   set -euo pipefail
   export PYTHONPATH="${PWD}${PYTHONPATH:+:${PYTHONPATH}}"
   args=({{args}})
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" -m mypy --config-file=/dev/null --ignore-missing-imports --explicit-package-bases sage_mypy_category_plugin tests/test_*.py "${args[@]}"
+  {{quote(sage_python)}} -m mypy --config-file=/dev/null --ignore-missing-imports --explicit-package-bases sage_mypy_category_plugin tests/test_*.py "${args[@]}"
 
 [group('validate')]
+[private]
 consumer-structural *args:
   #!/usr/bin/env bash
   set -euo pipefail
   consumer_root="${SAGE_MYPY_CONSUMER_ROOT:-/home/dzack/research}"
   export PYTHONPATH="${PWD}:${consumer_root}${PYTHONPATH:+:${PYTHONPATH}}"
   args=({{args}})
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" devtools/consumer_structural_canary.py \
+  {{quote(sage_python)}} devtools/consumer_structural_canary.py \
     --consumer-root "$consumer_root" \
     --work-dir ".mypy_cache/sage-category-plugin-consumer-canary" \
     "${args[@]}"
 
 [group('validate')]
+[private]
 consumer-structural-fresh *args:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -206,12 +227,13 @@ consumer-structural-fresh *args:
   args=({{args}})
   work_dir="$(mktemp -d)"
   trap 'rm -rf "${work_dir}"' EXIT
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" devtools/consumer_structural_canary.py \
+  {{quote(sage_python)}} devtools/consumer_structural_canary.py \
     --consumer-root "$consumer_root" \
     --work-dir "${work_dir}" \
     "${args[@]}"
 
 [group('validate')]
+[private]
 consumer-structural-all-fresh *args:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -220,7 +242,7 @@ consumer-structural-all-fresh *args:
   args=({{args}})
   work_dir="$(mktemp -d)"
   trap 'rm -rf "${work_dir}"' EXIT
-  "$(dirname "${SAGE_BIN:?SAGE_BIN must name the Sage executable}")/python" devtools/consumer_structural_canary.py \
+  {{quote(sage_python)}} devtools/consumer_structural_canary.py \
     --consumer-root "$consumer_root" \
     --work-dir "${work_dir}" \
     --all-consumer-modules \

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import cast
 import pytest
 
 from sage_mypy_category_plugin.imports import import_fullname
@@ -17,15 +18,6 @@ from tests.fixtures.invariant_core.diamond_runtime import (
     LeftCategory,
     RightCategory,
     TopCategory,
-)
-from tests.fixtures.invariant_core.diamond_behavior_decorated_base import (
-    DecoratedBaseCategory,
-)
-from tests.fixtures.invariant_core.diamond_behavior_decorated_invalid import (
-    InvalidDecoratedOverrideCategory,
-)
-from tests.fixtures.invariant_core.diamond_behavior_decorated_valid import (
-    ValidDecoratedOverrideCategory,
 )
 from tests.fixtures.invariant_core.functorial.cartesian_products import (
     CartesianProductsCategory,
@@ -306,7 +298,7 @@ def test_decorated_behavior_projection_matches_sage_runtime_mro() -> None:
         roles=("parent",),
     )
     expected_chains = {
-        DecoratedBaseCategory: (
+        "tests.fixtures.invariant_core.diamond_behavior_decorated_base.DecoratedBaseCategory": (
             "tests.fixtures.invariant_core.diamond_behavior_decorated_base.DecoratedBaseCategory.ParentMethods",
             (
                 "tests.fixtures.invariant_core.diamond_runtime.BottomCategory.ParentMethods",
@@ -319,7 +311,7 @@ def test_decorated_behavior_projection_matches_sage_runtime_mro() -> None:
                 "tests.fixtures.invariant_core.diamond_runtime.TopCategory.ParentMethods",
             ),
         ),
-        ValidDecoratedOverrideCategory: (
+        "tests.fixtures.invariant_core.diamond_behavior_decorated_valid.ValidDecoratedOverrideCategory": (
             "tests.fixtures.invariant_core.diamond_behavior_decorated_valid.ValidDecoratedOverrideCategory.ParentMethods",
             (
                 "tests.fixtures.invariant_core.diamond_behavior_decorated_base.DecoratedBaseCategory.ParentMethods",
@@ -333,7 +325,7 @@ def test_decorated_behavior_projection_matches_sage_runtime_mro() -> None:
                 "tests.fixtures.invariant_core.diamond_runtime.TopCategory.ParentMethods",
             ),
         ),
-        InvalidDecoratedOverrideCategory: (
+        "tests.fixtures.invariant_core.diamond_behavior_decorated_invalid.InvalidDecoratedOverrideCategory": (
             "tests.fixtures.invariant_core.diamond_behavior_decorated_invalid.InvalidDecoratedOverrideCategory.ParentMethods",
             (
                 "tests.fixtures.invariant_core.diamond_behavior_decorated_base.DecoratedBaseCategory.ParentMethods",
@@ -349,12 +341,14 @@ def test_decorated_behavior_projection_matches_sage_runtime_mro() -> None:
         ),
     }
 
-    for category_type, (
+    for category_name, (
         provider,
         expected_bases,
         expected_mro,
     ) in expected_chains.items():
-        category = category_type.an_instance()
+        category_type = import_fullname(category_name)
+        assert isinstance(category_type, type)
+        category = cast(type[LocalCategoryBase], category_type).an_instance()
         projection = projections[provider]
 
         assert projection.runtime_bases == tuple(
@@ -425,8 +419,8 @@ def test_category_specs_like_parent_projection_uses_local_wrapper_alias() -> Non
 
 
 def test_cartesian_products_projection_matches_sage_runtime_mro() -> None:
-    from sage.categories.objects import Objects  # type: ignore[import-untyped]
-    from sage.categories.sets_cat import Sets  # type: ignore[import-untyped]
+    from sage.categories.objects import Objects
+    from sage.categories.sets_cat import Sets
 
     projections = provider_projections_for_categories(
         (
