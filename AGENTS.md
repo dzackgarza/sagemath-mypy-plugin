@@ -1,4 +1,6 @@
 > **Planning migration — Spec Kit and itree**
+
+[Architecture map](ARCHITECTURE.md) — implemented subsystems, source references, diagrams and machine-readable model.
 >
 > Select the work-unit issue with itree. Use Spec Kit to plan and execute the work.
 > The issue body and comments hold the current plan, tasks, progress and evidence.

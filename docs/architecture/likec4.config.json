@@ -1,0 +1,8 @@
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "dzackgarza-sagemath-mypy-plugin",
+  "title": "Sage category mypy plugin architecture",
+  "metadata": {
+    "description": "Current source-derived architecture. Responsibilities, evidence, entrypoints, state, and source coverage are documented in ../../ARCHITECTURE.md."
+  }
+}

@@ -1,0 +1,1775 @@
+{
+  "_stage": "computed",
+  "projectId": "dzackgarza-sagemath-mypy-plugin",
+  "project": {
+    "id": "dzackgarza-sagemath-mypy-plugin",
+    "title": "Sage category mypy plugin architecture",
+    "metadata": {
+      "description": "Current source-derived architecture. Responsibilities, evidence, entrypoints, state, and source coverage are documented in ../../ARCHITECTURE.md."
+    }
+  },
+  "specification": {
+    "tags": {
+      "build": {
+        "color": "tomato"
+      },
+      "external": {
+        "color": "grass"
+      },
+      "owned": {
+        "color": "blue"
+      },
+      "test": {
+        "color": "ruby"
+      }
+    },
+    "elements": {
+      "repository": {
+        "style": {}
+      },
+      "library": {
+        "style": {}
+      },
+      "subsystem": {
+        "style": {}
+      },
+      "datastore": {
+        "style": {}
+      }
+    },
+    "relationships": {},
+    "deployments": {},
+    "metadataKeys": [
+      "entrypoints",
+      "evidence",
+      "sourcePaths",
+      "sourceRevision",
+      "state"
+    ],
+    "customColors": {}
+  },
+  "elements": {
+    "project": {
+      "metadata": {
+        "sourceRevision": "2b46274d308f440b787c04170deee0b8d725a6a2"
+      },
+      "style": {},
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Project Sage runtime and declared compiler provider relations into mypy semantic analysis."
+      },
+      "title": "sagemath-mypy-plugin",
+      "kind": "repository",
+      "id": "project"
+    },
+    "mypy": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Calls hooks and owns TypeInfo graph, diagnostics and analysis cache."
+      },
+      "title": "Mypy semantic analyzer",
+      "kind": "library",
+      "id": "mypy"
+    },
+    "sage": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Creates category/provider/parent classes and dynamic runtime MROs."
+      },
+      "title": "Sage runtime",
+      "kind": "library",
+      "id": "sage"
+    },
+    "inputs": {
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "description": {
+        "txt": "Supply source declarations, compiler protocols and static signatures."
+      },
+      "title": "Configured consumer packages and sidecar types",
+      "kind": "library",
+      "id": "inputs"
+    },
+    "project.plugin": {
+      "metadata": {
+        "sourcePaths": [
+          "sage_mypy_category_plugin/plugin.py",
+          "sage_mypy_category_plugin/__init__.py"
+        ],
+        "entrypoints": [
+          "plugin(version)",
+          "SageCategoryProjectionPlugin"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/plugin.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Select hooks, install MRO/forwarding/aliases, validate source cache and report mypy dependencies."
+      },
+      "title": "Mypy hooks and cache lifecycle",
+      "kind": "library",
+      "id": "project.plugin"
+    },
+    "project.resolver": {
+      "metadata": {
+        "sourcePaths": "sage_mypy_category_plugin/resolver.py",
+        "entrypoints": "python -m sage_mypy_category_plugin.resolver"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/resolver.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Discover configured categories and combine runtime/declaration evidence into a manifest."
+      },
+      "title": "Projection resolver and CLI",
+      "kind": "subsystem",
+      "id": "project.resolver"
+    },
+    "project.oracle": {
+      "metadata": {
+        "sourcePaths": "sage_mypy_category_plugin/oracle.py",
+        "state": "Sampled/runtime class maps, named-class traces and unsupported-provider records"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/oracle.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Trace named classes and map runtime MROs to written providers for six roles."
+      },
+      "title": "Sage runtime projection oracle",
+      "kind": "subsystem",
+      "id": "project.oracle"
+    },
+    "project.declared": {
+      "metadata": {
+        "sourcePaths": "sage_mypy_category_plugin/declared.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/declared.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Read structural compiler protocols and separate declared forwarding/subtyping from Python bases."
+      },
+      "title": "Declared compiler relations",
+      "kind": "subsystem",
+      "id": "project.declared"
+    },
+    "project.discovery": {
+      "metadata": {
+        "sourcePaths": "sage_mypy_category_plugin/imports.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/imports.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Resolve importable module prefixes and nested full names."
+      },
+      "title": "Import and attribute resolution",
+      "kind": "subsystem",
+      "id": "project.discovery"
+    },
+    "project.manifest": {
+      "metadata": {
+        "sourcePaths": [
+          "sage_mypy_category_plugin/manifest.py",
+          "sage_mypy_category_plugin/projection.py"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/manifest.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "Pydantic records, graph/source/version validation, JSON IO and semantic digests."
+      },
+      "title": "Projection schema and persistence",
+      "kind": "subsystem",
+      "id": "project.manifest"
+    },
+    "project.tests": {
+      "metadata": {
+        "sourcePaths": "tests/test_*.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/test_production_lifecycle.py"
+        }
+      ],
+      "tags": [
+        "owned",
+        "test"
+      ],
+      "description": {
+        "txt": "Live Sage, mypy behavior/lifecycle, manifest and CLI contract checks."
+      },
+      "title": "Behavior and structural tests",
+      "kind": "subsystem",
+      "id": "project.tests"
+    },
+    "project.fixtures": {
+      "metadata": {
+        "sourcePaths": "tests/fixtures/"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/fixtures/"
+        }
+      ],
+      "tags": [
+        "owned",
+        "test"
+      ],
+      "description": {
+        "txt": "Written wrapper/category/provider graphs and static-analysis inputs."
+      },
+      "title": "Category and consumer fixtures",
+      "kind": "subsystem",
+      "id": "project.fixtures"
+    },
+    "project.consumer": {
+      "metadata": {
+        "sourcePaths": "devtools/consumer_structural_canary.py"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/devtools/consumer_structural_canary.py"
+        }
+      ],
+      "tags": [
+        "owned",
+        "test"
+      ],
+      "description": {
+        "txt": "Build selected consumer modules, compare TypeInfos to manifests, write diagnostic results."
+      },
+      "title": "Consumer structural canary",
+      "kind": "subsystem",
+      "id": "project.consumer"
+    },
+    "project.tooling": {
+      "metadata": {
+        "sourcePaths": [
+          "pyproject.toml",
+          "justfile",
+          ".envrc",
+          ".gitignore",
+          ".serena/project.yml"
+        ]
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/pyproject.toml"
+        }
+      ],
+      "tags": [
+        "owned",
+        "build"
+      ],
+      "description": {
+        "txt": "Setuptools package, pinned mypy, optional Sage stubs and Sage-Python test/typecheck recipes."
+      },
+      "title": "Packaging and validation recipes",
+      "kind": "subsystem",
+      "id": "project.tooling"
+    },
+    "project.cache": {
+      "metadata": {
+        "state": ".mypy_cache/sage-category-plugin or configured cache_dir; configured trace_path"
+      },
+      "style": {},
+      "tags": [
+        "owned"
+      ],
+      "description": {
+        "txt": "projection-manifest.json and optional append-only JSONL hook trace."
+      },
+      "title": "Projection manifest and trace files",
+      "kind": "datastore",
+      "id": "project.cache"
+    }
+  },
+  "relations": {
+    "1580reh": {
+      "metadata": {
+        "evidence": "plugin.py:plugin/SageCategoryProjectionPlugin"
+      },
+      "source": {
+        "model": "mypy"
+      },
+      "target": {
+        "model": "project.plugin"
+      },
+      "id": "1580reh",
+      "title": "Load plugin and call semantic-analysis hooks"
+    },
+    "19lcdrs": {
+      "metadata": {
+        "evidence": "plugin.py:_generate_and_cache"
+      },
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "project.resolver"
+      },
+      "id": "19lcdrs",
+      "title": "Discover and generate on cache miss"
+    },
+    "rcproy": {
+      "metadata": {
+        "evidence": "plugin.py:__init__/_try_load_cached_manifest"
+      },
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "project.manifest"
+      },
+      "id": "rcproy",
+      "title": "Validate and load projection records"
+    },
+    "17umt2o": {
+      "metadata": {
+        "evidence": "plugin.py:_generate_and_cache/_trace_projection_hook"
+      },
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "project.cache"
+      },
+      "id": "17umt2o",
+      "title": "Read manifest and append optional trace"
+    },
+    "1gk3bnu": {
+      "metadata": {
+        "evidence": "resolver.py:resolve_projection_manifest"
+      },
+      "source": {
+        "model": "project.resolver"
+      },
+      "target": {
+        "model": "project.oracle"
+      },
+      "id": "1gk3bnu",
+      "title": "Collect category, provider and parent projections"
+    },
+    "b6s2jl": {
+      "metadata": {
+        "evidence": "resolver.py:compiler_in/declared_projections"
+      },
+      "source": {
+        "model": "project.resolver"
+      },
+      "target": {
+        "model": "project.declared"
+      },
+      "id": "b6s2jl",
+      "title": "Detect reporting compiler and combine declared relations"
+    },
+    "1w46p8q": {
+      "metadata": {
+        "evidence": "resolver.py:resolve_projection_manifest/_source_module_records"
+      },
+      "source": {
+        "model": "project.resolver"
+      },
+      "target": {
+        "model": "project.manifest"
+      },
+      "id": "1w46p8q",
+      "title": "Construct validated manifest with source hashes"
+    },
+    "vzoten": {
+      "metadata": {
+        "evidence": "oracle.py:_import_category/_trace_make_named_class"
+      },
+      "source": {
+        "model": "project.oracle"
+      },
+      "target": {
+        "model": "sage"
+      },
+      "id": "vzoten",
+      "title": "Sample and trace named-class construction"
+    },
+    "nt1mwz": {
+      "metadata": {
+        "evidence": "declared.py:compiler_in/declared_projections; resolver.py:type_aliases"
+      },
+      "source": {
+        "model": "project.declared"
+      },
+      "target": {
+        "model": "inputs"
+      },
+      "id": "nt1mwz",
+      "title": "Read declared inheritance, subtyping and aliases"
+    },
+    "52njcs": {
+      "metadata": {
+        "evidence": "oracle.py:import_fullname"
+      },
+      "source": {
+        "model": "project.oracle"
+      },
+      "target": {
+        "model": "project.discovery"
+      },
+      "id": "52njcs",
+      "title": "Resolve category/provider full names"
+    },
+    "d6ix81": {
+      "metadata": {
+        "evidence": "declared.py:_source_bases/_source_mro"
+      },
+      "source": {
+        "model": "project.declared"
+      },
+      "target": {
+        "model": "project.discovery"
+      },
+      "id": "d6ix81",
+      "title": "Resolve compiler source classes"
+    },
+    "1oxwnw2": {
+      "metadata": {
+        "evidence": "imports.py:import_module_and_qualname"
+      },
+      "source": {
+        "model": "project.discovery"
+      },
+      "target": {
+        "model": "inputs"
+      },
+      "id": "1oxwnw2",
+      "title": "Import module prefixes and attributes"
+    },
+    "jzs07e": {
+      "metadata": {
+        "evidence": "plugin.py:_customize_provider_mro"
+      },
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "mypy"
+      },
+      "id": "jzs07e",
+      "title": "Install TypeInfo MRO, promotions and forwarded symbols"
+    },
+    "11z3o9f": {
+      "metadata": {
+        "evidence": "tests/test_behavior_matrix.py"
+      },
+      "source": {
+        "model": "project.tests"
+      },
+      "target": {
+        "model": "project.fixtures"
+      },
+      "id": "11z3o9f",
+      "title": "Analyze written valid and invalid programs"
+    },
+    "1smaizr": {
+      "metadata": {
+        "evidence": "tests/test_production_lifecycle.py"
+      },
+      "source": {
+        "model": "project.tests"
+      },
+      "target": {
+        "model": "project.plugin"
+      },
+      "id": "1smaizr",
+      "title": "Run configured mypy behavior and lifecycle checks"
+    },
+    "1h4d0r6": {
+      "metadata": {
+        "evidence": "consumer_structural_canary.py:_build_consumer_modules/_provider_typeinfos_audit"
+      },
+      "source": {
+        "model": "project.consumer"
+      },
+      "target": {
+        "model": "mypy"
+      },
+      "id": "1h4d0r6",
+      "title": "Build consumer graph and inspect TypeInfos"
+    },
+    "u25jgx": {
+      "metadata": {
+        "evidence": "consumer_structural_canary.py:main"
+      },
+      "source": {
+        "model": "project.consumer"
+      },
+      "target": {
+        "model": "project.manifest"
+      },
+      "id": "u25jgx",
+      "title": "Compare observed graph with generated projections"
+    },
+    "affgkc": {
+      "metadata": {
+        "evidence": "justfile:test/release-check"
+      },
+      "source": {
+        "model": "project.tooling"
+      },
+      "target": {
+        "model": "project.tests"
+      },
+      "id": "affgkc",
+      "title": "Run Sage-Python test groups and release gates"
+    }
+  },
+  "globals": {
+    "predicates": {},
+    "dynamicPredicates": {},
+    "styles": {}
+  },
+  "views": {
+    "index": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Plugin and external type-analysis context",
+      "id": "index",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "6bdd36",
+          "parent": null,
+          "source": "project",
+          "target": "mypy",
+          "label": "[...]",
+          "relations": [
+            "jzs07e",
+            "1h4d0r6"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "6bbwkv",
+          "parent": null,
+          "source": "project",
+          "target": "sage",
+          "label": "Sample and trace named-class construction",
+          "relations": [
+            "vzoten"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1pvfyje",
+          "parent": null,
+          "source": "project",
+          "target": "inputs",
+          "label": "[...]",
+          "relations": [
+            "nt1mwz",
+            "1oxwnw2"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "c2nz8i",
+          "parent": null,
+          "source": "mypy",
+          "target": "project",
+          "label": "Load plugin and call semantic-analysis hooks",
+          "relations": [
+            "1580reh"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "c2nz8i"
+          ],
+          "outEdges": [
+            "6bdd36",
+            "6bbwkv",
+            "1pvfyje"
+          ],
+          "title": "sagemath-mypy-plugin",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Project Sage runtime and declared compiler provider relations into mypy semantic analysis."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourceRevision": "2b46274d308f440b787c04170deee0b8d725a6a2"
+          },
+          "kind": "repository",
+          "navigateTo": "resolution"
+        },
+        {
+          "id": "mypy",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6bdd36"
+          ],
+          "outEdges": [
+            "c2nz8i"
+          ],
+          "title": "Mypy semantic analyzer",
+          "modelRef": "mypy",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Calls hooks and owns TypeInfo graph, diagnostics and analysis cache."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6bbwkv"
+          ],
+          "outEdges": [],
+          "title": "Sage runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Creates category/provider/parent classes and dynamic runtime MROs."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "inputs",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1pvfyje"
+          ],
+          "outEdges": [],
+          "title": "Configured consumer packages and sidecar types",
+          "modelRef": "inputs",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Supply source declarations, compiler protocols and static signatures."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "YETpbc9vVISfBgHHqcX4djVekdNdYUpGz0WrKurhCzw"
+    },
+    "resolution": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Runtime and declared projection generation",
+      "id": "resolution",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1cbztfe",
+          "parent": null,
+          "source": "project.resolver",
+          "target": "project.oracle",
+          "label": "Collect category, provider and parent projections",
+          "relations": [
+            "1gk3bnu"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "j4wfkg",
+          "parent": null,
+          "source": "project.resolver",
+          "target": "project.declared",
+          "label": "Detect reporting compiler and combine declared relations",
+          "relations": [
+            "b6s2jl"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "vk4n4m",
+          "parent": null,
+          "source": "project.oracle",
+          "target": "project.discovery",
+          "label": "Resolve category/provider full names",
+          "relations": [
+            "52njcs"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "13tzda4",
+          "parent": null,
+          "source": "project.declared",
+          "target": "project.discovery",
+          "label": "Resolve compiler source classes",
+          "relations": [
+            "d6ix81"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1c3rbhf",
+          "parent": null,
+          "source": "project.resolver",
+          "target": "project.manifest",
+          "label": "Construct validated manifest with source hashes",
+          "relations": [
+            "1w46p8q"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1bldynr",
+          "parent": null,
+          "source": "project.oracle",
+          "target": "sage",
+          "label": "Sample and trace named-class construction",
+          "relations": [
+            "vzoten"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "zyx4ko",
+          "parent": null,
+          "source": "project.declared",
+          "target": "inputs",
+          "label": "Read declared inheritance, subtyping and aliases",
+          "relations": [
+            "nt1mwz"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1mek71a",
+          "parent": null,
+          "source": "project.discovery",
+          "target": "inputs",
+          "label": "Import module prefixes and attributes",
+          "relations": [
+            "1oxwnw2"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.resolver",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1cbztfe",
+            "j4wfkg",
+            "1c3rbhf"
+          ],
+          "title": "Projection resolver and CLI",
+          "modelRef": "project.resolver",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Discover configured categories and combine runtime/declaration evidence into a manifest."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "sage_mypy_category_plugin/resolver.py",
+            "entrypoints": "python -m sage_mypy_category_plugin.resolver"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/resolver.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.oracle",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1cbztfe"
+          ],
+          "outEdges": [
+            "vk4n4m",
+            "1bldynr"
+          ],
+          "title": "Sage runtime projection oracle",
+          "modelRef": "project.oracle",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Trace named classes and map runtime MROs to written providers for six roles."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "sage_mypy_category_plugin/oracle.py",
+            "state": "Sampled/runtime class maps, named-class traces and unsupported-provider records"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/oracle.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.declared",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "j4wfkg"
+          ],
+          "outEdges": [
+            "13tzda4",
+            "zyx4ko"
+          ],
+          "title": "Declared compiler relations",
+          "modelRef": "project.declared",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Read structural compiler protocols and separate declared forwarding/subtyping from Python bases."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "sage_mypy_category_plugin/declared.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/declared.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.manifest",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1c3rbhf"
+          ],
+          "outEdges": [],
+          "title": "Projection schema and persistence",
+          "modelRef": "project.manifest",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Pydantic records, graph/source/version validation, JSON IO and semantic digests."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "sage_mypy_category_plugin/manifest.py",
+              "sage_mypy_category_plugin/projection.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/manifest.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "sage",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1bldynr"
+          ],
+          "outEdges": [],
+          "title": "Sage runtime",
+          "modelRef": "sage",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Creates category/provider/parent classes and dynamic runtime MROs."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.discovery",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "vk4n4m",
+            "13tzda4"
+          ],
+          "outEdges": [
+            "1mek71a"
+          ],
+          "title": "Import and attribute resolution",
+          "modelRef": "project.discovery",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Resolve importable module prefixes and nested full names."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "sage_mypy_category_plugin/imports.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/imports.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "inputs",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "zyx4ko",
+            "1mek71a"
+          ],
+          "outEdges": [],
+          "title": "Configured consumer packages and sidecar types",
+          "modelRef": "inputs",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Supply source declarations, compiler protocols and static signatures."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        }
+      ],
+      "hash": "7-T2v8ycUfBcNBjfYFEX1aD3A1ODxhfFTgXA3wVjR_4"
+    },
+    "analysis": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Mypy integration and persisted state",
+      "id": "analysis",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "ev6005",
+          "parent": null,
+          "source": "mypy",
+          "target": "project.plugin",
+          "label": "Load plugin and call semantic-analysis hooks",
+          "relations": [
+            "1580reh"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "kvpelh",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "mypy",
+          "label": "Install TypeInfo MRO, promotions and forwarded symbols",
+          "relations": [
+            "jzs07e"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "yjhdcc",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.manifest",
+          "label": "Validate and load projection records",
+          "relations": [
+            "rcproy"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "l33s79",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.resolver",
+          "label": "Discover and generate on cache miss",
+          "relations": [
+            "19lcdrs"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1c3rbhf",
+          "parent": null,
+          "source": "project.resolver",
+          "target": "project.manifest",
+          "label": "Construct validated manifest with source hashes",
+          "relations": [
+            "1w46p8q"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1pifwvj",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.cache",
+          "label": "Read manifest and append optional trace",
+          "relations": [
+            "17umt2o"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "mypy",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "kvpelh"
+          ],
+          "outEdges": [
+            "ev6005"
+          ],
+          "title": "Mypy semantic analyzer",
+          "modelRef": "mypy",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Calls hooks and owns TypeInfo graph, diagnostics and analysis cache."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.plugin",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "ev6005"
+          ],
+          "outEdges": [
+            "kvpelh",
+            "yjhdcc",
+            "l33s79",
+            "1pifwvj"
+          ],
+          "title": "Mypy hooks and cache lifecycle",
+          "modelRef": "project.plugin",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Select hooks, install MRO/forwarding/aliases, validate source cache and report mypy dependencies."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "sage_mypy_category_plugin/plugin.py",
+              "sage_mypy_category_plugin/__init__.py"
+            ],
+            "entrypoints": [
+              "plugin(version)",
+              "SageCategoryProjectionPlugin"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/plugin.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.resolver",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "l33s79"
+          ],
+          "outEdges": [
+            "1c3rbhf"
+          ],
+          "title": "Projection resolver and CLI",
+          "modelRef": "project.resolver",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Discover configured categories and combine runtime/declaration evidence into a manifest."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "sage_mypy_category_plugin/resolver.py",
+            "entrypoints": "python -m sage_mypy_category_plugin.resolver"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/resolver.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.cache",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1pifwvj"
+          ],
+          "outEdges": [],
+          "title": "Projection manifest and trace files",
+          "modelRef": "project.cache",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "projection-manifest.json and optional append-only JSONL hook trace."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "state": ".mypy_cache/sage-category-plugin or configured cache_dir; configured trace_path"
+          },
+          "kind": "datastore"
+        },
+        {
+          "id": "project.manifest",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "yjhdcc",
+            "1c3rbhf"
+          ],
+          "outEdges": [],
+          "title": "Projection schema and persistence",
+          "modelRef": "project.manifest",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Pydantic records, graph/source/version validation, JSON IO and semantic digests."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "sage_mypy_category_plugin/manifest.py",
+              "sage_mypy_category_plugin/projection.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/manifest.py"
+            }
+          ],
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "3woQZJ1GotOzjUfBu7rb0DbczRxAMTn8dwl9AIbQtjo"
+    },
+    "validation": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Tests, fixtures and consumer canary",
+      "id": "validation",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "tlkown",
+          "parent": null,
+          "source": "project.tooling",
+          "target": "project.tests",
+          "label": "Run Sage-Python test groups and release gates",
+          "relations": [
+            "affgkc"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "khz2il",
+          "parent": null,
+          "source": "project.tests",
+          "target": "project.fixtures",
+          "label": "Analyze written valid and invalid programs",
+          "relations": [
+            "11z3o9f"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "yvayjq",
+          "parent": null,
+          "source": "project.tests",
+          "target": "project.plugin",
+          "label": "Run configured mypy behavior and lifecycle checks",
+          "relations": [
+            "1smaizr"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "kvpelh",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "mypy",
+          "label": "Install TypeInfo MRO, promotions and forwarded symbols",
+          "relations": [
+            "jzs07e"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "2nh1pu",
+          "parent": null,
+          "source": "project.consumer",
+          "target": "mypy",
+          "label": "Build consumer graph and inspect TypeInfos",
+          "relations": [
+            "1h4d0r6"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "ev6005",
+          "parent": null,
+          "source": "mypy",
+          "target": "project.plugin",
+          "label": "Load plugin and call semantic-analysis hooks",
+          "relations": [
+            "1580reh"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "yjhdcc",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.manifest",
+          "label": "Validate and load projection records",
+          "relations": [
+            "rcproy"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "kra6zf",
+          "parent": null,
+          "source": "project.consumer",
+          "target": "project.manifest",
+          "label": "Compare observed graph with generated projections",
+          "relations": [
+            "u25jgx"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.tooling",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "tlkown"
+          ],
+          "title": "Packaging and validation recipes",
+          "modelRef": "project.tooling",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Setuptools package, pinned mypy, optional Sage stubs and Sage-Python test/typecheck recipes."
+          },
+          "tags": [
+            "owned",
+            "build"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "pyproject.toml",
+              "justfile",
+              ".envrc",
+              ".gitignore",
+              ".serena/project.yml"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/pyproject.toml"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.consumer",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "2nh1pu",
+            "kra6zf"
+          ],
+          "title": "Consumer structural canary",
+          "modelRef": "project.consumer",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Build selected consumer modules, compare TypeInfos to manifests, write diagnostic results."
+          },
+          "tags": [
+            "owned",
+            "test"
+          ],
+          "metadata": {
+            "sourcePaths": "devtools/consumer_structural_canary.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/devtools/consumer_structural_canary.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.tests",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "tlkown"
+          ],
+          "outEdges": [
+            "khz2il",
+            "yvayjq"
+          ],
+          "title": "Behavior and structural tests",
+          "modelRef": "project.tests",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Live Sage, mypy behavior/lifecycle, manifest and CLI contract checks."
+          },
+          "tags": [
+            "owned",
+            "test"
+          ],
+          "metadata": {
+            "sourcePaths": "tests/test_*.py"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/test_production_lifecycle.py"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.fixtures",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "khz2il"
+          ],
+          "outEdges": [],
+          "title": "Category and consumer fixtures",
+          "modelRef": "project.fixtures",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Written wrapper/category/provider graphs and static-analysis inputs."
+          },
+          "tags": [
+            "owned",
+            "test"
+          ],
+          "metadata": {
+            "sourcePaths": "tests/fixtures/"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/fixtures/"
+            }
+          ],
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.plugin",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "yvayjq",
+            "ev6005"
+          ],
+          "outEdges": [
+            "kvpelh",
+            "yjhdcc"
+          ],
+          "title": "Mypy hooks and cache lifecycle",
+          "modelRef": "project.plugin",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Select hooks, install MRO/forwarding/aliases, validate source cache and report mypy dependencies."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "sage_mypy_category_plugin/plugin.py",
+              "sage_mypy_category_plugin/__init__.py"
+            ],
+            "entrypoints": [
+              "plugin(version)",
+              "SageCategoryProjectionPlugin"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/plugin.py"
+            }
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "mypy",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "kvpelh",
+            "2nh1pu"
+          ],
+          "outEdges": [
+            "ev6005"
+          ],
+          "title": "Mypy semantic analyzer",
+          "modelRef": "mypy",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Calls hooks and owns TypeInfo graph, diagnostics and analysis cache."
+          },
+          "tags": [
+            "external"
+          ],
+          "kind": "library"
+        },
+        {
+          "id": "project.manifest",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "yjhdcc",
+            "kra6zf"
+          ],
+          "outEdges": [],
+          "title": "Projection schema and persistence",
+          "modelRef": "project.manifest",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Pydantic records, graph/source/version validation, JSON IO and semantic digests."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "sage_mypy_category_plugin/manifest.py",
+              "sage_mypy_category_plugin/projection.py"
+            ]
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/manifest.py"
+            }
+          ],
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "JsKXRbVEsevfM7RnNnOWGpNoPa95QbuKNhfFLGUSP8Q"
+    }
+  },
+  "deployments": {
+    "elements": {},
+    "relations": {}
+  },
+  "imports": {},
+  "manualLayouts": {}
+}

@@ -1,0 +1,97 @@
+specification {
+ element repository
+ element library
+ element subsystem
+ element datastore
+ tag owned
+ tag external
+ tag build
+ tag test
+}
+model {
+ project = repository "sagemath-mypy-plugin" { #owned
+  description "Project Sage runtime and declared compiler provider relations into mypy semantic analysis."
+  metadata { sourceRevision "2b46274d308f440b787c04170deee0b8d725a6a2" }
+  plugin = library "Mypy hooks and cache lifecycle" { #owned
+   description "Select hooks, install MRO/forwarding/aliases, validate source cache and report mypy dependencies."
+   metadata { sourcePaths ["sage_mypy_category_plugin/plugin.py", "sage_mypy_category_plugin/__init__.py"] entrypoints ["plugin(version)", "SageCategoryProjectionPlugin"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/plugin.py
+  }
+  resolver = subsystem "Projection resolver and CLI" { #owned
+   description "Discover configured categories and combine runtime/declaration evidence into a manifest."
+   metadata { sourcePaths ["sage_mypy_category_plugin/resolver.py"] entrypoints ["python -m sage_mypy_category_plugin.resolver"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/resolver.py
+  }
+  oracle = subsystem "Sage runtime projection oracle" { #owned
+   description "Trace named classes and map runtime MROs to written providers for six roles."
+   metadata { sourcePaths ["sage_mypy_category_plugin/oracle.py"] state "Sampled/runtime class maps, named-class traces and unsupported-provider records" }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/oracle.py
+  }
+  declared = subsystem "Declared compiler relations" { #owned
+   description "Read structural compiler protocols and separate declared forwarding/subtyping from Python bases."
+   metadata { sourcePaths ["sage_mypy_category_plugin/declared.py"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/declared.py
+  }
+  discovery = subsystem "Import and attribute resolution" { #owned
+   description "Resolve importable module prefixes and nested full names."
+   metadata { sourcePaths ["sage_mypy_category_plugin/imports.py"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/imports.py
+  }
+  manifest = subsystem "Projection schema and persistence" { #owned
+   description "Pydantic records, graph/source/version validation, JSON IO and semantic digests."
+   metadata { sourcePaths ["sage_mypy_category_plugin/manifest.py", "sage_mypy_category_plugin/projection.py"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/sage_mypy_category_plugin/manifest.py
+  }
+  tests = subsystem "Behavior and structural tests" { #owned #test
+   description "Live Sage, mypy behavior/lifecycle, manifest and CLI contract checks."
+   metadata { sourcePaths ["tests/test_*.py"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/test_production_lifecycle.py
+  }
+  fixtures = subsystem "Category and consumer fixtures" { #owned #test
+   description "Written wrapper/category/provider graphs and static-analysis inputs."
+   metadata { sourcePaths ["tests/fixtures/"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/tests/fixtures/
+  }
+  consumer = subsystem "Consumer structural canary" { #owned #test
+   description "Build selected consumer modules, compare TypeInfos to manifests, write diagnostic results."
+   metadata { sourcePaths ["devtools/consumer_structural_canary.py"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/devtools/consumer_structural_canary.py
+  }
+  tooling = subsystem "Packaging and validation recipes" { #owned #build
+   description "Setuptools package, pinned mypy, optional Sage stubs and Sage-Python test/typecheck recipes."
+   metadata { sourcePaths ["pyproject.toml", "justfile", ".envrc", ".gitignore", ".serena/project.yml"] }
+   link https://github.com/dzackgarza/sagemath-mypy-plugin/blob/2b46274d308f440b787c04170deee0b8d725a6a2/pyproject.toml
+  }
+  cache = datastore "Projection manifest and trace files" { #owned
+   description "projection-manifest.json and optional append-only JSONL hook trace."
+   metadata { state ".mypy_cache/sage-category-plugin or configured cache_dir; configured trace_path" }
+  }
+ }
+ mypy = library "Mypy semantic analyzer" { #external description "Calls hooks and owns TypeInfo graph, diagnostics and analysis cache." }
+ sage = library "Sage runtime" { #external description "Creates category/provider/parent classes and dynamic runtime MROs." }
+ inputs = library "Configured consumer packages and sidecar types" { #external description "Supply source declarations, compiler protocols and static signatures." }
+ mypy -> project.plugin "Load plugin and call semantic-analysis hooks" { metadata { evidence "plugin.py:plugin/SageCategoryProjectionPlugin" } }
+ project.plugin -> project.resolver "Discover and generate on cache miss" { metadata { evidence "plugin.py:_generate_and_cache" } }
+ project.plugin -> project.manifest "Validate and load projection records" { metadata { evidence "plugin.py:__init__/_try_load_cached_manifest" } }
+ project.plugin -> project.cache "Read manifest and append optional trace" { metadata { evidence "plugin.py:_generate_and_cache/_trace_projection_hook" } }
+ project.resolver -> project.oracle "Collect category, provider and parent projections" { metadata { evidence "resolver.py:resolve_projection_manifest" } }
+ project.resolver -> project.declared "Detect reporting compiler and combine declared relations" { metadata { evidence "resolver.py:compiler_in/declared_projections" } }
+ project.resolver -> project.manifest "Construct validated manifest with source hashes" { metadata { evidence "resolver.py:resolve_projection_manifest/_source_module_records" } }
+ project.oracle -> sage "Sample and trace named-class construction" { metadata { evidence "oracle.py:_import_category/_trace_make_named_class" } }
+ project.declared -> inputs "Read declared inheritance, subtyping and aliases" { metadata { evidence "declared.py:compiler_in/declared_projections; resolver.py:type_aliases" } }
+ project.oracle -> project.discovery "Resolve category/provider full names" { metadata { evidence "oracle.py:import_fullname" } }
+ project.declared -> project.discovery "Resolve compiler source classes" { metadata { evidence "declared.py:_source_bases/_source_mro" } }
+ project.discovery -> inputs "Import module prefixes and attributes" { metadata { evidence "imports.py:import_module_and_qualname" } }
+ project.plugin -> mypy "Install TypeInfo MRO, promotions and forwarded symbols" { metadata { evidence "plugin.py:_customize_provider_mro" } }
+ project.tests -> project.fixtures "Analyze written valid and invalid programs" { metadata { evidence "tests/test_behavior_matrix.py" } }
+ project.tests -> project.plugin "Run configured mypy behavior and lifecycle checks" { metadata { evidence "tests/test_production_lifecycle.py" } }
+ project.consumer -> mypy "Build consumer graph and inspect TypeInfos" { metadata { evidence "consumer_structural_canary.py:_build_consumer_modules/_provider_typeinfos_audit" } }
+ project.consumer -> project.manifest "Compare observed graph with generated projections" { metadata { evidence "consumer_structural_canary.py:main" } }
+ project.tooling -> project.tests "Run Sage-Python test groups and release gates" { metadata { evidence "justfile:test/release-check" } }
+}
+views {
+ view index { title "Plugin and external type-analysis context" include * autoLayout TopBottom }
+ view resolution of project { title "Runtime and declared projection generation" include project.resolver, project.oracle, project.declared, project.discovery, project.manifest, sage, inputs autoLayout TopBottom }
+ view analysis of project { title "Mypy integration and persisted state" include mypy, project.plugin, project.manifest, project.resolver, project.cache autoLayout TopBottom }
+ view validation of project { title "Tests, fixtures and consumer canary" include project.tooling, project.tests, project.fixtures, project.plugin, project.consumer, mypy, project.manifest autoLayout TopBottom }
+}
