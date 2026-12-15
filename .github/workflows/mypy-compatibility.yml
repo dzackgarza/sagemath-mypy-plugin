@@ -1,0 +1,69 @@
+name: Sage mypy compatibility
+on:
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - sage_mypy_category_plugin/**
+      - tests/**
+      - justfile
+      - .github/workflows/mypy-compatibility.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locked-resolution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Resolve plugin against the original locked mypy
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'mypy==2.4.0\n' > "$RUNNER_TEMP/locked-mypy.txt"
+          uv pip compile --python-version 3.14 --constraint "$RUNNER_TEMP/locked-mypy.txt" pyproject.toml
+  sage-behavior:
+    needs: locked-resolution
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: ghcr.io/dzackgarza/sage@sha256:5c2c06b80ea14e3c54eb148fe8d74cc0e7bb87c6f7b79d6aa6dd492847ff0ab9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - uses: extractions/setup-just@v4
+        with:
+          github-token: ${{ github.token }}
+          just-version: '1.59.0'
+      - name: Install test command dependency
+        run: apt-get update && apt-get install -y --no-install-recommends ripgrep
+      - name: Install through the shared QC tool boundary and run Sage regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          native=/sage/.venv/bin/python
+          overlay="$RUNNER_TEMP/sage-mypy"
+          uv venv --python "$native" "$overlay"
+          python="$overlay/bin/python"
+          uv pip install --python "$python" 'mypy==2.4.0' 'pytest==9.1.1' 'sage-stubs @ git+https://github.com/dzackgarza/sage-stubs@4456c0318a0db5b2f8e36c6761f224a08cd50620'
+          curl -fsSL https://raw.githubusercontent.com/dzackgarza/ai-review-ci/e300d0cb89ec7cae0efc011b1418cc5d6ab9dd99/tool-artifacts/scripts/qc-python-environment.sh > "$RUNNER_TEMP/qc-python-environment.sh"
+          bash "$RUNNER_TEMP/qc-python-environment.sh" tools "$python" mypy "$GITHUB_WORKSPACE"
+          sage_site="$("$native" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          overlay_site="$("$python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          "$native" -c 'import sys; print("import site; site.addsitedir(" + repr(sys.argv[1]) + ")")' "$sage_site" > "$overlay_site/zz-sage-environment.pth"
+          ln -s /sage/.venv/bin/sage "$overlay/bin/sage"
+          export SAGE_BIN="$overlay/bin/sage" SAGE_PYTHON_BIN="$python"
+          "$python" -c 'import sage.all, mypy.version, sage_mypy_category_plugin.plugin; assert mypy.version.__version__ == "2.4.0"; print(mypy.version.__version__, mypy.version.__file__, sage_mypy_category_plugin.plugin.__file__)'
+          uv pip freeze --python "$python"
+          just test-supported-mypy
+          "$python" -m pytest -q tests --junitxml="$RUNNER_TEMP/mypy-2.4.0-junit.xml"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sage-mypy-2.4.0
+          path: ${{ runner.temp }}/mypy-2.4.0-junit.xml
+          if-no-files-found: warn
