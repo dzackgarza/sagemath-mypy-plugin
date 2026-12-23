@@ -49,7 +49,7 @@ jobs:
           overlay="$RUNNER_TEMP/sage-mypy"
           uv venv --python "$native" "$overlay"
           python="$overlay/bin/python"
-          uv pip install --python "$python" 'mypy==2.4.0' 'pytest==9.1.1' 'sage-stubs @ git+https://github.com/dzackgarza/sage-stubs@4456c0318a0db5b2f8e36c6761f224a08cd50620'
+          uv pip install --python "$python" 'mypy==2.4.0' 'pytest==9.1.1' 'sage-stubs @ git+https://github.com/dzackgarza/sage-stubs@38ecb94244a45dbc041ea583629b48ea5be1e717'
           curl -fsSL https://raw.githubusercontent.com/dzackgarza/ai-review-ci/e300d0cb89ec7cae0efc011b1418cc5d6ab9dd99/tool-artifacts/scripts/qc-python-environment.sh > "$RUNNER_TEMP/qc-python-environment.sh"
           bash "$RUNNER_TEMP/qc-python-environment.sh" tools "$python" mypy "$GITHUB_WORKSPACE"
           sage_site="$("$native" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
