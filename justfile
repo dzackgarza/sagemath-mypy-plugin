@@ -15,6 +15,7 @@ test-commit:
 
 [private]
 test-push:
+  ai-review-ci repo-sweep
   just test-commit
   just test -q
 
