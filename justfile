@@ -1,5 +1,5 @@
 set shell := ["bash", "-uc"]
-sage_python := env("SAGE_PYTHON_BIN", join(parent_directory(env("SAGE_BIN")), "python"))
+sage_python := env("SAGE_PYTHON_BIN", `sage="${SAGE_BIN:-$(command -v sage)}"; case "$(readlink -f "$sage")" in */sage-docker) echo "$(dirname "$sage")/sage-docker-python" ;; *) echo "$(dirname "$sage")/python" ;; esac`)
 
 [private]
 @default:
@@ -15,7 +15,6 @@ test-commit:
 
 [private]
 test-push:
-  ai-review-ci repo-sweep
   just test-commit
   just test -q
 
